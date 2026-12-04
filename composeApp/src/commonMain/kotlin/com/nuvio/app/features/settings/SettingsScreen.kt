@@ -746,6 +746,8 @@ private fun MobileSettingsScreen(
                     isTablet = isTabletLayout,
                     liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                     onHomescreenClick = onHomescreenClick,
+                    onMoviesScreenClick = { onPageChange(SettingsPage.MoviesScreen) },
+                    onSeriesScreenClick = { onPageChange(SettingsPage.SeriesScreen) },
                     onMetaScreenClick = onMetaScreenClick,
                     onStreamsClick = { onPageChange(SettingsPage.Streams) },
                     onCollectionsClick = onCollectionsClick,
@@ -824,6 +826,16 @@ private fun MobileSettingsScreen(
                     items = homescreenItems,
                     isCatalogLoading = homescreenCatalogLoading,
                     catalogErrorMessage = homescreenCatalogErrorMessage,
+                )
+                SettingsPage.MoviesScreen -> scopedHomescreenSettingsContent(
+                    scope = com.nuvio.app.features.home.HomeTabScope.MOVIES,
+                    isTablet = false,
+                    items = homescreenItems,
+                )
+                SettingsPage.SeriesScreen -> scopedHomescreenSettingsContent(
+                    scope = com.nuvio.app.features.home.HomeTabScope.SERIES,
+                    isTablet = false,
+                    items = homescreenItems,
                 )
                 SettingsPage.MetaScreen -> metaScreenSettingsContent(
                     isTablet = false,
@@ -1192,6 +1204,8 @@ private fun TabletSettingsScreen(
                             isTablet = true,
                             liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                             onHomescreenClick = { openInlinePage(SettingsPage.Homescreen) },
+                            onMoviesScreenClick = { openInlinePage(SettingsPage.MoviesScreen) },
+                            onSeriesScreenClick = { openInlinePage(SettingsPage.SeriesScreen) },
                             onMetaScreenClick = { openInlinePage(SettingsPage.MetaScreen) },
                             onStreamsClick = { openInlinePage(SettingsPage.Streams) },
                             onCollectionsClick = onCollectionsClick,
@@ -1270,6 +1284,16 @@ private fun TabletSettingsScreen(
                             items = homescreenItems,
                             isCatalogLoading = homescreenCatalogLoading,
                             catalogErrorMessage = homescreenCatalogErrorMessage,
+                        )
+                        SettingsPage.MoviesScreen -> scopedHomescreenSettingsContent(
+                            scope = com.nuvio.app.features.home.HomeTabScope.MOVIES,
+                            isTablet = true,
+                            items = homescreenItems,
+                        )
+                        SettingsPage.SeriesScreen -> scopedHomescreenSettingsContent(
+                            scope = com.nuvio.app.features.home.HomeTabScope.SERIES,
+                            isTablet = true,
+                            items = homescreenItems,
                         )
                         SettingsPage.MetaScreen -> metaScreenSettingsContent(
                             isTablet = true,

@@ -243,113 +243,6 @@ internal fun LazyListScope.homescreenSettingsContent(
                         )
                     }
                 }
-                val scopeUiState by HomeCatalogSettingsRepository.uiState.collectAsState()
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.layout_show_movies_tab),
-                    description = stringResource(Res.string.layout_show_movies_tab_sub),
-                    checked = scopeUiState.moviesTabEnabled,
-                    isTablet = isTablet,
-                    onCheckedChange = HomeCatalogSettingsRepository::setMoviesTabEnabled,
-                )
-                if (scopeUiState.moviesTabEnabled) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
-                        title = "${stringResource(Res.string.compose_nav_movies)}: ${stringResource(Res.string.settings_homescreen_show_hero)}",
-                        description = stringResource(Res.string.settings_homescreen_show_hero_description),
-                        checked = scopeUiState.moviesHeroEnabled,
-                        isTablet = isTablet,
-                        onCheckedChange = { HomeCatalogSettingsRepository.setScopedHeroEnabled(HomeTabScope.MOVIES, it) },
-                    )
-                    val movieScopedCatalogs = items.filter { !it.isCollection && it.key.contains(":movie:", ignoreCase = true) }
-                    val movieOrderKeys = scopeUiState.moviesCatalogOrder
-                    val orderedMovieCatalogs = movieOrderKeys.mapNotNull { key -> movieScopedCatalogs.firstOrNull { it.key == key } } +
-                        movieScopedCatalogs.filterNot { it.key in movieOrderKeys }
-                    val orderedMovieKeys = orderedMovieCatalogs.map { it.key }
-                    ScopedCatalogsDialogRow(
-                        title = "${stringResource(Res.string.compose_nav_movies)} — ${stringResource(Res.string.layout_section_scope)}",
-                        isTablet = isTablet,
-                        catalogItems = orderedMovieCatalogs,
-                        disabledKeys = scopeUiState.moviesDisabledCatalogKeys,
-                        onToggle = { key -> HomeCatalogSettingsRepository.toggleScopedDisabledCatalogKey(HomeTabScope.MOVIES, key) },
-                        onMove = { key, delta ->
-                            HomeCatalogSettingsRepository.moveScopedCatalogKey(HomeTabScope.MOVIES, key, orderedMovieKeys, delta)
-                        },
-                    )
-                    val traktState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsState()
-                    val movieTraktItems = traktState.listTabs
-                        .filter { it.key != com.nuvio.app.features.trakt.TRAKT_HISTORY_SERIES_KEY }
-                        .map { tab ->
-                            HomeCatalogSettingsItem(
-                                key = tab.key,
-                                defaultTitle = tab.title,
-                                addonName = "Trakt",
-                            )
-                        }
-                    if (movieTraktItems.isNotEmpty()) {
-                        ScopedCatalogsDialogRow(
-                            title = "${stringResource(Res.string.compose_nav_movies)} — ${stringResource(Res.string.layout_trakt_sections)}",
-                            isTablet = isTablet,
-                            catalogItems = movieTraktItems,
-                            disabledKeys = movieTraktItems.map { it.key }.filterNot { it in scopeUiState.moviesTraktSectionKeys }.toSet(),
-                            onToggle = { key -> HomeCatalogSettingsRepository.toggleScopedTraktSectionKey(HomeTabScope.MOVIES, key) },
-                        )
-                    }
-                }
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.layout_show_series_tab),
-                    description = stringResource(Res.string.layout_show_series_tab_sub),
-                    checked = scopeUiState.seriesTabEnabled,
-                    isTablet = isTablet,
-                    onCheckedChange = HomeCatalogSettingsRepository::setSeriesTabEnabled,
-                )
-                if (scopeUiState.seriesTabEnabled) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
-                        title = "${stringResource(Res.string.compose_nav_series)}: ${stringResource(Res.string.settings_homescreen_show_hero)}",
-                        description = stringResource(Res.string.settings_homescreen_show_hero_description),
-                        checked = scopeUiState.seriesHeroEnabled,
-                        isTablet = isTablet,
-                        onCheckedChange = { HomeCatalogSettingsRepository.setScopedHeroEnabled(HomeTabScope.SERIES, it) },
-                    )
-                    val seriesScopedCatalogs = items.filter {
-                        !it.isCollection && (it.key.contains(":series:", ignoreCase = true) || it.key.contains(":tv:", ignoreCase = true))
-                    }
-                    val seriesOrderKeys = scopeUiState.seriesCatalogOrder
-                    val orderedSeriesCatalogs = seriesOrderKeys.mapNotNull { key -> seriesScopedCatalogs.firstOrNull { it.key == key } } +
-                        seriesScopedCatalogs.filterNot { it.key in seriesOrderKeys }
-                    val orderedSeriesKeys = orderedSeriesCatalogs.map { it.key }
-                    ScopedCatalogsDialogRow(
-                        title = "${stringResource(Res.string.compose_nav_series)} — ${stringResource(Res.string.layout_section_scope)}",
-                        isTablet = isTablet,
-                        catalogItems = orderedSeriesCatalogs,
-                        disabledKeys = scopeUiState.seriesDisabledCatalogKeys,
-                        onToggle = { key -> HomeCatalogSettingsRepository.toggleScopedDisabledCatalogKey(HomeTabScope.SERIES, key) },
-                        onMove = { key, delta ->
-                            HomeCatalogSettingsRepository.moveScopedCatalogKey(HomeTabScope.SERIES, key, orderedSeriesKeys, delta)
-                        },
-                    )
-                    val traktSeriesState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsState()
-                    val seriesTraktItems = traktSeriesState.listTabs
-                        .filter { it.key != com.nuvio.app.features.trakt.TRAKT_HISTORY_MOVIES_KEY }
-                        .map { tab ->
-                            HomeCatalogSettingsItem(
-                                key = tab.key,
-                                defaultTitle = tab.title,
-                                addonName = "Trakt",
-                            )
-                        }
-                    if (seriesTraktItems.isNotEmpty()) {
-                        ScopedCatalogsDialogRow(
-                            title = "${stringResource(Res.string.compose_nav_series)} — ${stringResource(Res.string.layout_trakt_sections)}",
-                            isTablet = isTablet,
-                            catalogItems = seriesTraktItems,
-                            disabledKeys = seriesTraktItems.map { it.key }.filterNot { it in scopeUiState.seriesTraktSectionKeys }.toSet(),
-                            onToggle = { key -> HomeCatalogSettingsRepository.toggleScopedTraktSectionKey(HomeTabScope.SERIES, key) },
-                        )
-                    }
-                }
             }
         }
     }
@@ -438,6 +331,163 @@ internal fun LazyListScope.homescreenSettingsContent(
                 isLast = index == entries.lastIndex,
                 isTablet = isTablet,
             )
+        }
+    }
+}
+
+internal fun LazyListScope.scopedHomescreenSettingsContent(
+    scope: HomeTabScope,
+    isTablet: Boolean,
+    items: List<HomeCatalogSettingsItem>,
+) {
+    item {
+        val repoState by HomeCatalogSettingsRepository.uiState.collectAsState()
+        val isMovies = scope == HomeTabScope.MOVIES
+        val tabEnabled = if (isMovies) repoState.moviesTabEnabled else repoState.seriesTabEnabled
+        val heroEnabled = if (isMovies) repoState.moviesHeroEnabled else repoState.seriesHeroEnabled
+        val scopedCatalogs = items.filter {
+            !it.isCollection && if (isMovies) {
+                it.key.contains(":movie:", ignoreCase = true)
+            } else {
+                it.key.contains(":series:", ignoreCase = true) || it.key.contains(":tv:", ignoreCase = true)
+            }
+        }
+        val disabledKeys = if (isMovies) repoState.moviesDisabledCatalogKeys else repoState.seriesDisabledCatalogKeys
+        val enabledCatalogCount = scopedCatalogs.count { it.key !in disabledKeys }
+
+        HomescreenSummaryCard(
+            isTablet = isTablet,
+            enabledCatalogCount = enabledCatalogCount,
+            totalCatalogCount = scopedCatalogs.size,
+            selectedHeroSourceCount = 0,
+        )
+        SettingsSection(
+            title = stringResource(Res.string.settings_homescreen_section_hero),
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsSwitchRow(
+                    title = stringResource(if (isMovies) Res.string.layout_show_movies_tab else Res.string.layout_show_series_tab),
+                    description = stringResource(if (isMovies) Res.string.layout_show_movies_tab_sub else Res.string.layout_show_series_tab_sub),
+                    checked = tabEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        if (isMovies) HomeCatalogSettingsRepository.setMoviesTabEnabled(enabled)
+                        else HomeCatalogSettingsRepository.setSeriesTabEnabled(enabled)
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_homescreen_show_hero),
+                    description = stringResource(Res.string.settings_homescreen_show_hero_description),
+                    checked = heroEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled -> HomeCatalogSettingsRepository.setScopedHeroEnabled(scope, enabled) },
+                )
+            }
+        }
+    }
+    item {
+        val repoState by HomeCatalogSettingsRepository.uiState.collectAsState()
+        val isMovies = scope == HomeTabScope.MOVIES
+        val traktState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsState()
+        val traktItems = traktState.listTabs.filter { tab ->
+            if (isMovies) tab.key != com.nuvio.app.features.trakt.TRAKT_HISTORY_SERIES_KEY
+            else tab.key != com.nuvio.app.features.trakt.TRAKT_HISTORY_MOVIES_KEY
+        }
+        if (traktItems.isNotEmpty()) {
+            val activeKeys = if (isMovies) repoState.moviesTraktSectionKeys else repoState.seriesTraktSectionKeys
+            SettingsSection(
+                title = stringResource(Res.string.layout_trakt_sections),
+                isTablet = isTablet,
+            ) {
+                SettingsGroup(isTablet = isTablet) {
+                    traktItems.forEachIndexed { idx, tab ->
+                        if (idx > 0) SettingsGroupDivider(isTablet = isTablet)
+                        SettingsSwitchRow(
+                            title = tab.title,
+                            checked = tab.key in activeKeys,
+                            isTablet = isTablet,
+                            onCheckedChange = {
+                                HomeCatalogSettingsRepository.toggleScopedTraktSectionKey(scope, tab.key)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+    item {
+        val repoState by HomeCatalogSettingsRepository.uiState.collectAsState()
+        val isMovies = scope == HomeTabScope.MOVIES
+        val scopedCatalogs = items.filter {
+            !it.isCollection && if (isMovies) {
+                it.key.contains(":movie:", ignoreCase = true)
+            } else {
+                it.key.contains(":series:", ignoreCase = true) || it.key.contains(":tv:", ignoreCase = true)
+            }
+        }
+        val orderKeys = if (isMovies) repoState.moviesCatalogOrder else repoState.seriesCatalogOrder
+        val orderedCatalogs = orderKeys.mapNotNull { key -> scopedCatalogs.firstOrNull { it.key == key } } +
+            scopedCatalogs.filterNot { it.key in orderKeys }
+        val orderedKeys = orderedCatalogs.map { it.key }
+        val disabledKeys = if (isMovies) repoState.moviesDisabledCatalogKeys else repoState.seriesDisabledCatalogKeys
+
+        SettingsSection(
+            title = stringResource(Res.string.settings_homescreen_section_catalogs),
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                orderedCatalogs.forEachIndexed { index, catalog ->
+                    if (index > 0) SettingsGroupDivider(isTablet = isTablet)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = catalog.displayTitle.ifBlank { catalog.defaultTitle },
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.nuvio.colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (catalog.addonName.isNotBlank()) {
+                                Text(
+                                    text = catalog.addonName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.nuvio.colors.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { HomeCatalogSettingsRepository.moveScopedCatalogKey(scope, catalog.key, orderedKeys, -1) },
+                            enabled = index > 0,
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(imageVector = Icons.Rounded.KeyboardArrowUp, contentDescription = null)
+                        }
+                        IconButton(
+                            onClick = { HomeCatalogSettingsRepository.moveScopedCatalogKey(scope, catalog.key, orderedKeys, 1) },
+                            enabled = index < orderedCatalogs.lastIndex,
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(imageVector = Icons.Rounded.KeyboardArrowDown, contentDescription = null)
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = catalog.key !in disabledKeys,
+                            onCheckedChange = {
+                                HomeCatalogSettingsRepository.toggleScopedDisabledCatalogKey(scope, catalog.key)
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 }

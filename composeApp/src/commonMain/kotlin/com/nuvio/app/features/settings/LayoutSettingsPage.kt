@@ -45,7 +45,11 @@ import nuvio.composeapp.generated.resources.settings_appearance_top_bar_style_sh
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.collections_header
 import nuvio.composeapp.generated.resources.compose_settings_page_continue_watching
+import nuvio.composeapp.generated.resources.compose_nav_movies
+import nuvio.composeapp.generated.resources.compose_nav_series
 import nuvio.composeapp.generated.resources.compose_settings_page_homescreen
+import nuvio.composeapp.generated.resources.layout_show_movies_tab_sub
+import nuvio.composeapp.generated.resources.layout_show_series_tab_sub
 import nuvio.composeapp.generated.resources.compose_settings_page_meta_screen
 import nuvio.composeapp.generated.resources.compose_settings_page_poster_customization
 import nuvio.composeapp.generated.resources.compose_settings_page_streams
@@ -70,6 +74,8 @@ internal fun LazyListScope.layoutSettingsContent(
     isTablet: Boolean,
     liquidGlassNativeTabBarSupported: Boolean,
     onHomescreenClick: () -> Unit,
+    onMoviesScreenClick: () -> Unit,
+    onSeriesScreenClick: () -> Unit,
     onMetaScreenClick: () -> Unit,
     onStreamsClick: () -> Unit,
     onCollectionsClick: () -> Unit,
@@ -88,6 +94,20 @@ internal fun LazyListScope.layoutSettingsContent(
                     description = stringResource(Res.string.settings_content_discovery_homescreen_description),
                     isTablet = isTablet,
                     onClick = onHomescreenClick,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.compose_nav_movies),
+                    description = stringResource(Res.string.layout_show_movies_tab_sub),
+                    isTablet = isTablet,
+                    onClick = onMoviesScreenClick,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.compose_nav_series),
+                    description = stringResource(Res.string.layout_show_series_tab_sub),
+                    isTablet = isTablet,
+                    onClick = onSeriesScreenClick,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(

@@ -641,12 +641,19 @@ fun HomeScreen(
     val shuffledContinueWatchingItems = remember(rawShuffledContinueWatchingItems, cwPosterPattern) {
         rawShuffledContinueWatchingItems.withCustomPosterUrls(cwPosterPattern)
     }
+    val scopedContinueWatchingItems = remember(shuffledContinueWatchingItems, tabScope) {
+        if (tabScope == HomeTabScope.HOME) {
+            shuffledContinueWatchingItems
+        } else {
+            shuffledContinueWatchingItems.filter { tabScope.matchesCatalogType(it.parentMetaType) }
+        }
+    }
     val (continueWatchingItems, upcomingItems) = remember(
-        shuffledContinueWatchingItems,
+        scopedContinueWatchingItems,
         continueWatchingPreferences.sortMode,
     ) {
         splitUpcomingItems(
-            items = shuffledContinueWatchingItems,
+            items = scopedContinueWatchingItems,
             mode = continueWatchingPreferences.sortMode,
         )
     }
