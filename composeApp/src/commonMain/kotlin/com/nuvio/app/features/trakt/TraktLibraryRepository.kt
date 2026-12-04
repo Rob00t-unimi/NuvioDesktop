@@ -3,6 +3,7 @@ package com.nuvio.app.features.trakt
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.RawHttpResponse
 import com.nuvio.app.features.addons.httpRequestRaw
+import com.nuvio.app.features.library.LibraryDisplaySettingsRepository
 import com.nuvio.app.features.library.LibraryItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
@@ -32,8 +33,14 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 private const val BASE_URL = "https://api.trakt.tv"
-private const val WATCHLIST_KEY = "trakt:watchlist"
-private const val PERSONAL_LIST_PREFIX = "trakt:list:"
+internal const val TRAKT_WATCHLIST_KEY = "trakt:watchlist"
+internal const val TRAKT_PERSONAL_LIST_PREFIX = "trakt:list:"
+internal const val TRAKT_LIKED_LIST_PREFIX = "trakt:liked:"
+internal const val TRAKT_IMPORTED_LIST_PREFIX = "trakt:imported:"
+internal const val TRAKT_HISTORY_MOVIES_KEY = "trakt:history:movies"
+internal const val TRAKT_HISTORY_SERIES_KEY = "trakt:history:series"
+private const val WATCHLIST_KEY = TRAKT_WATCHLIST_KEY
+private const val PERSONAL_LIST_PREFIX = TRAKT_PERSONAL_LIST_PREFIX
 private const val LIST_FETCH_CONCURRENCY = 3
 private const val TRAKT_PAGE_LIMIT = 1_000
 private const val SNAPSHOT_CACHE_TTL_MS = 60_000L
@@ -210,9 +217,11 @@ object TraktLibraryRepository {
             ensureFresh()
         }
         val itemMembership = _uiState.value.membershipByContent[contentKey(item.id, item.type)].orEmpty()
-        val map = _uiState.value.listTabs.associate { tab ->
-            tab.key to itemMembership.contains(tab.key)
-        }
+        val map = _uiState.value.listTabs
+            .filter { it.isMembershipDestination }
+            .associate { tab ->
+                tab.key to itemMembership.contains(tab.key)
+            }
         return TraktMembershipSnapshot(listMembership = map)
     }
 
@@ -452,7 +461,24 @@ object TraktLibraryRepository {
                 sortHow = "asc",
             ),
         )
-        return watchlistTabs + fetchPersonalLists(headers)
+        val personal = fetchPersonalLists(headers)
+        val liked = runCatching { fetchLikedLists(headers) }.getOrDefault(emptyList())
+        val imported = runCatching { fetchImportedLists(headers) }.getOrDefault(emptyList())
+        val historyTabs = listOf(
+            TraktListTab(
+                key = TRAKT_HISTORY_MOVIES_KEY,
+                title = getString(Res.string.library_trakt_history_movies),
+                type = TraktListType.EXTERNAL,
+                isMembershipDestination = false,
+            ),
+            TraktListTab(
+                key = TRAKT_HISTORY_SERIES_KEY,
+                title = getString(Res.string.library_trakt_history_series),
+                type = TraktListType.EXTERNAL,
+                isMembershipDestination = false,
+            ),
+        )
+        return watchlistTabs + personal + liked + imported + historyTabs
     }
 
     private suspend fun fetchEntriesByList(
@@ -465,21 +491,25 @@ object TraktLibraryRepository {
             entriesByList[tab.key] = emptyList()
         }
         val listSemaphore = Semaphore(LIST_FETCH_CONCURRENCY)
-        val personalTabs = allTabs.filter { it.type == TraktListType.PERSONAL }
+        val otherTabs = allTabs.filter { it.type != TraktListType.WATCHLIST }
 
         val watchlistDeferred = async {
             listSemaphore.withPermit {
                 fetchWatchlistItems(headers)
             }
         }
-        val personalEntries = personalTabs.associate { tab ->
+        val otherEntries = otherTabs.associate { tab ->
             tab.key to async {
-                val listId = tab.traktListId?.toString() ?: tab.slug.orEmpty()
-                if (listId.isBlank()) {
-                    emptyList()
-                } else {
-                    listSemaphore.withPermit {
-                        fetchPersonalListItems(headers, tab)
+                listSemaphore.withPermit {
+                    when {
+                        tab.key == TRAKT_HISTORY_MOVIES_KEY -> runCatching { fetchHistoryMovies(headers) }.getOrDefault(emptyList())
+                        tab.key == TRAKT_HISTORY_SERIES_KEY -> runCatching { fetchHistoryShows(headers) }.getOrDefault(emptyList())
+                        tab.key.startsWith(TRAKT_LIKED_LIST_PREFIX) -> runCatching { fetchLikedListItems(headers, tab) }.getOrDefault(emptyList())
+                        tab.key.startsWith(TRAKT_IMPORTED_LIST_PREFIX) -> runCatching { fetchImportedListItems(headers, tab) }.getOrDefault(emptyList())
+                        else -> {
+                            val listId = tab.traktListId?.toString() ?: tab.slug.orEmpty()
+                            if (listId.isBlank()) emptyList() else fetchPersonalListItems(headers, tab)
+                        }
                     }
                 }
             }
@@ -488,7 +518,7 @@ object TraktLibraryRepository {
         entriesByList[WATCHLIST_KEY] = watchlistDeferred.await()
         onProgress?.invoke(entriesByList.toMap())
 
-        val pendingEntries = personalEntries.toMutableMap()
+        val pendingEntries = otherEntries.toMutableMap()
         while (pendingEntries.isNotEmpty()) {
             val (listKey, listItems) = select<Pair<String, List<LibraryItem>>> {
                 pendingEntries.forEach { (key, deferred) ->
@@ -507,7 +537,6 @@ object TraktLibraryRepository {
         val payload = getJson(headers = headers, url = "$BASE_URL/users/me/lists")
         val lists = json.decodeFromString<List<TraktListSummaryDto>>(payload)
         return lists
-            .filter { it.type.equals("personal", ignoreCase = true) }
             .mapNotNull { list ->
                 val traktId = list.ids?.trakt
                 val listIdPath = traktId?.toString() ?: list.ids?.slug ?: return@mapNotNull null
@@ -523,8 +552,154 @@ object TraktLibraryRepository {
                     privacy = TraktListPrivacy.fromApi(list.privacy),
                     sortBy = list.sortBy,
                     sortHow = list.sortHow,
+                    isMembershipDestination = list.type.equals("personal", ignoreCase = true),
                 )
             }
+    }
+
+    private suspend fun fetchLikedLists(headers: Map<String, String>): List<TraktListTab> {
+        val payload = getJson(headers = headers, url = "$BASE_URL/users/likes/lists?extended=full,images&page=1&limit=50")
+        val liked = json.decodeFromString<List<TraktLikedListDto>>(payload)
+        return liked.mapNotNull { it.list }.mapNotNull { list ->
+            val traktId = list.ids?.trakt
+            val listIdPath = traktId?.toString() ?: list.ids?.slug ?: return@mapNotNull null
+            TraktListTab(
+                key = "$TRAKT_LIKED_LIST_PREFIX$listIdPath",
+                title = list.name?.ifBlank { null } ?: "List $listIdPath",
+                type = TraktListType.EXTERNAL,
+                traktListId = traktId,
+                slug = list.ids?.slug,
+                description = list.description,
+                privacy = TraktListPrivacy.fromApi(list.privacy),
+                sortBy = list.sortBy,
+                sortHow = list.sortHow,
+                isMembershipDestination = false,
+            )
+        }
+    }
+
+    private suspend fun fetchImportedLists(headers: Map<String, String>): List<TraktListTab> {
+        LibraryDisplaySettingsRepository.ensureLoaded()
+        val specs = LibraryDisplaySettingsRepository.uiState.value.importedTraktListSpecs
+        if (specs.isEmpty()) return emptyList()
+        return specs.mapNotNull { spec ->
+            val parsed = TraktPublicListUrlParser.parse(spec) ?: return@mapNotNull null
+            val summary = runCatching {
+                val url = when (parsed) {
+                    is ParsedTraktPublicList.UserSlug -> "$BASE_URL/users/${parsed.username}/lists/${parsed.listSlug}?extended=full,images"
+                    is ParsedTraktPublicList.ListId -> "$BASE_URL/lists/${parsed.id}?extended=full,images"
+                }
+                json.decodeFromString<TraktListSummaryDto>(getJson(headers = headers, url = url))
+            }.getOrNull()
+            val title = summary?.name?.ifBlank { null } ?: when (parsed) {
+                is ParsedTraktPublicList.UserSlug -> "${parsed.username}/${parsed.listSlug}"
+                is ParsedTraktPublicList.ListId -> "Trakt #${parsed.id}"
+            }
+            TraktListTab(
+                key = "$TRAKT_IMPORTED_LIST_PREFIX$spec",
+                title = title,
+                type = TraktListType.EXTERNAL,
+                traktListId = summary?.ids?.trakt,
+                slug = summary?.ids?.slug,
+                description = summary?.description,
+                privacy = TraktListPrivacy.PUBLIC,
+                sortBy = summary?.sortBy,
+                sortHow = summary?.sortHow,
+                isMembershipDestination = false,
+            )
+        }
+    }
+
+    private suspend fun fetchLikedListItems(headers: Map<String, String>, tab: TraktListTab): List<LibraryItem> {
+        val listId = tab.traktListId?.toString() ?: tab.slug.orEmpty()
+        if (listId.isBlank()) return emptyList()
+        val sortQuery = buildSortQuery(tab.sortBy, tab.sortHow)
+        val movies = fetchPagedListItems(headers) { page ->
+            "$BASE_URL/lists/$listId/items/movie?extended=full,images&page=$page&limit=$TRAKT_PAGE_LIMIT$sortQuery"
+        }
+        val shows = fetchPagedListItems(headers) { page ->
+            "$BASE_URL/lists/$listId/items/show?extended=full,images&page=$page&limit=$TRAKT_PAGE_LIMIT$sortQuery"
+        }
+        return (movies + shows).mapNotNull(::mapToLibraryItem).sortedWith(
+            compareBy<LibraryItem> { it.traktRank ?: Int.MAX_VALUE }
+                .thenByDescending { it.savedAtEpochMs },
+        )
+    }
+
+    private suspend fun fetchImportedListItems(headers: Map<String, String>, tab: TraktListTab): List<LibraryItem> {
+        val spec = tab.key.removePrefix(TRAKT_IMPORTED_LIST_PREFIX)
+        val parsed = TraktPublicListUrlParser.parse(spec) ?: return emptyList()
+        val sortQuery = buildSortQuery(tab.sortBy, tab.sortHow)
+        val movies = fetchPagedListItems(headers) { page ->
+            when (parsed) {
+                is ParsedTraktPublicList.UserSlug -> "$BASE_URL/users/${parsed.username}/lists/${parsed.listSlug}/items/movie?extended=full,images&page=$page&limit=$TRAKT_PAGE_LIMIT$sortQuery"
+                is ParsedTraktPublicList.ListId -> "$BASE_URL/lists/${parsed.id}/items/movie?extended=full,images&page=$page&limit=$TRAKT_PAGE_LIMIT$sortQuery"
+            }
+        }
+        val shows = fetchPagedListItems(headers) { page ->
+            when (parsed) {
+                is ParsedTraktPublicList.UserSlug -> "$BASE_URL/users/${parsed.username}/lists/${parsed.listSlug}/items/show?extended=full,images&page=$page&limit=$TRAKT_PAGE_LIMIT$sortQuery"
+                is ParsedTraktPublicList.ListId -> "$BASE_URL/lists/${parsed.id}/items/show?extended=full,images&page=$page&limit=$TRAKT_PAGE_LIMIT$sortQuery"
+            }
+        }
+        return (movies + shows).mapNotNull(::mapToLibraryItem).sortedWith(
+            compareBy<LibraryItem> { it.traktRank ?: Int.MAX_VALUE }
+                .thenByDescending { it.savedAtEpochMs },
+        )
+    }
+
+    private suspend fun fetchHistoryMovies(headers: Map<String, String>): List<LibraryItem> {
+        val all = mutableListOf<TraktWatchedMovieDto>()
+        var page = 1
+        while (true) {
+            val response = getJsonResponse(
+                headers = headers,
+                url = "$BASE_URL/sync/watched/movies?extended=full,images&page=$page&limit=250",
+            )
+            val pageItems = json.decodeFromString<List<TraktWatchedMovieDto>>(response.body)
+            all.addAll(pageItems)
+            val pageCount = response.headerInt("x-pagination-page-count") ?: page
+            if (page >= pageCount || pageItems.size < 250) break
+            page += 1
+        }
+        val seen = HashSet<String>()
+        return all.mapNotNull { dto ->
+            val movie = dto.movie ?: return@mapNotNull null
+            val watchedAt = (dto.lastWatchedAt ?: dto.lastUpdatedAt)
+                ?.takeIf { it.isNotBlank() }
+                ?.let(TraktPlatformClock::parseIsoDateTimeToEpochMs)
+                ?: 0L
+            mapMediaToLibraryItem(movie, "movie", watchedAt, null, null)
+        }.filter { item ->
+            seen.add(contentKey(item.id, item.type))
+        }.sortedByDescending { it.savedAtEpochMs }
+    }
+
+    private suspend fun fetchHistoryShows(headers: Map<String, String>): List<LibraryItem> {
+        val all = mutableListOf<TraktWatchedShowDto>()
+        var page = 1
+        while (true) {
+            val response = getJsonResponse(
+                headers = headers,
+                url = "$BASE_URL/sync/watched/shows?extended=full,images&page=$page&limit=250",
+            )
+            val pageItems = json.decodeFromString<List<TraktWatchedShowDto>>(response.body)
+            all.addAll(pageItems)
+            val pageCount = response.headerInt("x-pagination-page-count") ?: page
+            if (page >= pageCount || pageItems.size < 250) break
+            page += 1
+        }
+        val seen = HashSet<String>()
+        return all.mapNotNull { dto ->
+            val show = dto.show ?: return@mapNotNull null
+            val watchedAt = (dto.lastWatchedAt ?: dto.lastUpdatedAt)
+                ?.takeIf { it.isNotBlank() }
+                ?.let(TraktPlatformClock::parseIsoDateTimeToEpochMs)
+                ?: 0L
+            mapMediaToLibraryItem(show, "series", watchedAt, null, null)
+        }.filter { item ->
+            seen.add(contentKey(item.id, item.type))
+        }.sortedByDescending { it.savedAtEpochMs }
     }
 
     private suspend fun fetchWatchlistItems(headers: Map<String, String>): List<LibraryItem> {
@@ -748,22 +923,33 @@ object TraktLibraryRepository {
     }
 
     private fun mapToLibraryItem(item: TraktListItemDto): LibraryItem? {
-        val movie = item.movie
-        val show = item.show
         val type = when (item.type?.lowercase()) {
             "movie" -> "movie"
             "show" -> "series"
             else -> return null
         }
         val media = when (type) {
-            "movie" -> movie
-            else -> show
+            "movie" -> item.movie
+            else -> item.show
         } ?: return null
-        val ids = media.ids
+        val savedAt = item.listedAt
+            ?.takeIf { it.isNotBlank() }
+            ?.let(TraktPlatformClock::parseIsoDateTimeToEpochMs)
+            ?: TraktPlatformClock.nowEpochMs()
+        return mapMediaToLibraryItem(media, type, savedAt, item.rank, item.id)
+    }
 
+    private fun mapMediaToLibraryItem(
+        media: TraktMediaDto,
+        type: String,
+        savedAtEpochMs: Long,
+        rank: Int?,
+        fallbackItemId: Long?,
+    ): LibraryItem? {
+        val ids = media.ids
         val fallbackId = when {
             ids?.trakt != null -> "trakt:${ids.trakt}"
-            item.id != null -> "trakt-item:${item.id}"
+            fallbackItemId != null -> "trakt-item:$fallbackItemId"
             !media.title.isNullOrBlank() -> "${type}:${media.title.lowercase()}:${media.year ?: 0}"
             else -> null
         } ?: return null
@@ -778,11 +964,6 @@ object TraktLibraryRepository {
         val banner = media.images.traktBestBackdropUrl()
         val logo = media.images.traktBestLogoUrl()
 
-        val savedAt = item.listedAt
-            ?.takeIf { it.isNotBlank() }
-            ?.let(TraktPlatformClock::parseIsoDateTimeToEpochMs)
-            ?: TraktPlatformClock.nowEpochMs()
-
         return LibraryItem(
             id = id,
             type = type,
@@ -794,11 +975,11 @@ object TraktLibraryRepository {
             releaseInfo = media.year?.toString(),
             imdbRating = media.rating?.toString(),
             genres = media.genres.orEmpty(),
-            traktRank = item.rank,
+            traktRank = rank,
             imdbId = ids?.imdb?.takeIf { it.isNotBlank() },
             tmdbId = ids?.tmdb,
             traktId = ids?.trakt,
-            savedAtEpochMs = savedAt,
+            savedAtEpochMs = savedAtEpochMs,
         )
     }
 
@@ -951,4 +1132,25 @@ private data class TraktListShowRequestItemDto(
     val title: String? = null,
     val year: Int? = null,
     val ids: TraktIdsDto? = null,
+)
+
+@Serializable
+private data class TraktLikedListDto(
+    val list: TraktListSummaryDto? = null,
+)
+
+@Serializable
+private data class TraktWatchedMovieDto(
+    val plays: Int? = null,
+    @SerialName("last_watched_at") val lastWatchedAt: String? = null,
+    @SerialName("last_updated_at") val lastUpdatedAt: String? = null,
+    val movie: TraktMediaDto? = null,
+)
+
+@Serializable
+private data class TraktWatchedShowDto(
+    val plays: Int? = null,
+    @SerialName("last_watched_at") val lastWatchedAt: String? = null,
+    @SerialName("last_updated_at") val lastUpdatedAt: String? = null,
+    val show: TraktMediaDto? = null,
 )

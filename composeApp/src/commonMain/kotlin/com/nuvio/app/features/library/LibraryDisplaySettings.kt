@@ -35,6 +35,8 @@ data class LibraryDisplaySettingsUiState(
     val sortOption: LibrarySortOption = LibrarySortOption.DEFAULT,
     val selectedSectionKey: String? = null,
     val selectedType: String? = null,
+    val hiddenTraktListKeys: Set<String> = emptySet(),
+    val importedTraktListSpecs: Set<String> = emptySet(),
 )
 
 object LibraryDisplaySettingsRepository {
@@ -83,6 +85,30 @@ object LibraryDisplaySettingsRepository {
         ensureLoaded()
         if (_uiState.value.selectedType == type) return
         _uiState.value = _uiState.value.copy(selectedType = type)
+        persist()
+    }
+
+    fun toggleTraktListVisibility(key: String) {
+        ensureLoaded()
+        val current = _uiState.value.hiddenTraktListKeys
+        val updated = if (key in current) current - key else current + key
+        _uiState.value = _uiState.value.copy(hiddenTraktListKeys = updated)
+        persist()
+    }
+
+    fun addImportedTraktList(spec: String) {
+        ensureLoaded()
+        val current = _uiState.value.importedTraktListSpecs
+        if (spec in current) return
+        _uiState.value = _uiState.value.copy(importedTraktListSpecs = current + spec)
+        persist()
+    }
+
+    fun removeImportedTraktList(spec: String) {
+        ensureLoaded()
+        val current = _uiState.value.importedTraktListSpecs
+        if (spec !in current) return
+        _uiState.value = _uiState.value.copy(importedTraktListSpecs = current - spec)
         persist()
     }
 
@@ -312,6 +338,8 @@ internal fun encodeLibraryDisplaySettings(state: LibraryDisplaySettingsUiState):
             sortOption = state.sortOption.name,
             selectedSectionKey = state.selectedSectionKey,
             selectedType = state.selectedType,
+            hiddenTraktListKeys = state.hiddenTraktListKeys,
+            importedTraktListSpecs = state.importedTraktListSpecs,
         ),
     )
 
@@ -332,6 +360,8 @@ internal fun decodeLibraryDisplaySettings(payload: String?): LibraryDisplaySetti
             ?: LibrarySortOption.DEFAULT,
         selectedSectionKey = stored?.selectedSectionKey,
         selectedType = stored?.selectedType,
+        hiddenTraktListKeys = stored?.hiddenTraktListKeys.orEmpty(),
+        importedTraktListSpecs = stored?.importedTraktListSpecs.orEmpty(),
     )
 }
 
@@ -371,6 +401,8 @@ private data class StoredLibraryDisplaySettings(
     @SerialName("sort_option") val sortOption: String = LibrarySortOption.DEFAULT.name,
     @SerialName("selected_section_key") val selectedSectionKey: String? = null,
     @SerialName("selected_type") val selectedType: String? = null,
+    @SerialName("hidden_trakt_list_keys") val hiddenTraktListKeys: Set<String> = emptySet(),
+    @SerialName("imported_trakt_list_specs") val importedTraktListSpecs: Set<String> = emptySet(),
 )
 
 private fun libraryProviderOrderComparator(ranks: Map<String, Int>): Comparator<LibraryItem> =

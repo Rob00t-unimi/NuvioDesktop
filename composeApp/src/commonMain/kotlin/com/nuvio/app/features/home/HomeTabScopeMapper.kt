@@ -4,6 +4,7 @@ data class ScopedHomePrefs(
     val heroEnabled: Boolean = true,
     val orderKeys: List<String> = emptyList(),
     val disabledKeys: Set<String> = emptySet(),
+    val extraSections: List<HomeCatalogSection> = emptyList(),
 )
 
 internal fun HomeTabScope.matchesCatalogType(type: String?): Boolean {
@@ -38,11 +39,11 @@ internal fun HomeUiState.forTabScope(
         val filteredItems = section.items.filter { scope.matchesCatalogType(it.type) }
         if (filteredItems.size == section.items.size) section else section.copy(items = filteredItems)
     }.filter { it.items.isNotEmpty() }
-    val orderedSections = if (prefs.orderKeys.isEmpty()) {
+    val orderedSections = (if (prefs.orderKeys.isEmpty()) {
         matchingSections
     } else {
         matchingSections.sortedBy { orderIndex[it.key] ?: Int.MAX_VALUE }
-    }
+    }) + prefs.extraSections
 
     val filteredHeroItems = heroItems.filter { scope.matchesCatalogType(it.type) }
         .ifEmpty {

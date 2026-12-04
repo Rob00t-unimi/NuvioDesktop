@@ -16,14 +16,22 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -58,6 +66,11 @@ fun LibraryListManagementDialog(
     onBack: () -> Unit,
     onDismiss: () -> Unit,
     errorMessage: String? = null,
+    isTraktSource: Boolean = false,
+    hiddenTraktListKeys: Set<String> = emptySet(),
+    onToggleTraktVisibility: (String) -> Unit = {},
+    onImportTraktPublicList: (String) -> Unit = {},
+    onRemoveImportedTraktList: (String) -> Unit = {},
 ) {
     val tokens = MaterialTheme.nuvio
     val personal = tabs.filter { it.kind == TrackingLibraryTabKind.PERSONAL }
@@ -100,11 +113,100 @@ fun LibraryListManagementDialog(
                 }
             }
             when (state.mode) {
-                LibraryListDialogMode.MANAGE -> LibraryListRows(
-                    tabs = personal,
-                    onEdit = onEdit,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
+                LibraryListDialogMode.MANAGE -> Column(
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
+                ) {
+                    LibraryListRows(
+                        tabs = personal,
+                        onEdit = onEdit,
+                    )
+                    if (isTraktSource && tabs.isNotEmpty()) {
+                        var importInput by remember { mutableStateOf("") }
+                        var importError by remember { mutableStateOf(false) }
+                        Text(
+                            text = stringResource(Res.string.library_manage_visibility_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        tabs.forEach { tab ->
+                            val isVisible = tab.key !in hiddenTraktListKeys
+                            val isImported = tab.key.startsWith(com.nuvio.app.features.trakt.TRAKT_IMPORTED_LIST_PREFIX)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onToggleTraktVisibility(tab.key) }
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Checkbox(
+                                    checked = isVisible,
+                                    onCheckedChange = { onToggleTraktVisibility(tab.key) },
+                                )
+                                Text(
+                                    text = tab.title,
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (isImported) {
+                                    IconButton(onClick = { onRemoveImportedTraktList(tab.key) }) {
+                                        Icon(
+                                            Icons.Rounded.DeleteOutline,
+                                            contentDescription = null,
+                                            tint = tokens.colors.danger,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            text = stringResource(Res.string.library_import_public_list_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OutlinedTextField(
+                                value = importInput,
+                                onValueChange = {
+                                    importInput = it
+                                    importError = false
+                                },
+                                singleLine = true,
+                                placeholder = { Text(stringResource(Res.string.library_import_public_list_hint)) },
+                                modifier = Modifier.weight(1f),
+                            )
+                            Button(
+                                onClick = {
+                                    val parsed = com.nuvio.app.features.trakt.TraktPublicListUrlParser.parse(importInput)
+                                    if (parsed == null) {
+                                        importError = true
+                                    } else {
+                                        importError = false
+                                        importInput = ""
+                                        onImportTraktPublicList(parsed.toStorageSpec())
+                                    }
+                                },
+                                enabled = importInput.isNotBlank(),
+                            ) {
+                                Text(stringResource(Res.string.library_import_public_list_action))
+                            }
+                        }
+                        if (importError) {
+                            Text(
+                                text = stringResource(Res.string.library_import_public_list_invalid),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = tokens.colors.danger,
+                            )
+                        }
+                    }
+                }
                 LibraryListDialogMode.EDIT -> LibraryListEditor(
                     state = state,
                     capabilities = capabilities,

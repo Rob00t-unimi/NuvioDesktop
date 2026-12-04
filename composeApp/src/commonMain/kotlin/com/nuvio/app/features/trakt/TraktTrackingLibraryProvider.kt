@@ -106,5 +106,7 @@ private fun TraktListTab.toTrackingLibraryTab(): TrackingLibraryTab =
         kind = when (type) {
             TraktListType.WATCHLIST -> TrackingLibraryTabKind.WATCHLIST
             TraktListType.PERSONAL -> TrackingLibraryTabKind.PERSONAL
+            TraktListType.EXTERNAL -> TrackingLibraryTabKind.EXTERNAL
         },
+        isMembershipDestination = isMembershipDestination,
     )
