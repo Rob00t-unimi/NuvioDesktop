@@ -25,6 +25,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Hd
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.Label
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.SurroundSound
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,6 +77,29 @@ internal data class SharedStream(
 )
 
 internal val LocalSharedStream = staticCompositionLocalOf<SharedStream?> { null }
+
+private fun pluginBadgeIconVector(badge: com.nuvio.app.features.plugins.PluginStreamBadge): androidx.compose.ui.graphics.vector.ImageVector? {
+    val labelUpper = badge.label.uppercase()
+    return when {
+        "4K" in labelUpper || "2160" in labelUpper -> Icons.Rounded.HighQuality
+        "1080" in labelUpper || "720" in labelUpper || "HD" in labelUpper -> Icons.Rounded.Hd
+        "DV" == labelUpper || "DOLBY" in labelUpper || "HDR" in labelUpper -> Icons.Rounded.Movie
+        "ATMOS" in labelUpper || "DD+" in labelUpper || "DTS" in labelUpper -> Icons.Rounded.SurroundSound
+        "ITA" in labelUpper || "ENG" in labelUpper -> Icons.Rounded.Translate
+        else -> when (badge.icon) {
+            com.nuvio.app.features.plugins.PluginStreamBadgeIcon.FOUR_K -> Icons.Rounded.HighQuality
+            com.nuvio.app.features.plugins.PluginStreamBadgeIcon.HD -> Icons.Rounded.Hd
+            com.nuvio.app.features.plugins.PluginStreamBadgeIcon.HDR -> Icons.Rounded.Movie
+            com.nuvio.app.features.plugins.PluginStreamBadgeIcon.AUDIO -> Icons.Rounded.SurroundSound
+            com.nuvio.app.features.plugins.PluginStreamBadgeIcon.SUBTITLES -> Icons.Rounded.Subtitles
+            com.nuvio.app.features.plugins.PluginStreamBadgeIcon.FAST -> Icons.Rounded.Star
+            com.nuvio.app.features.plugins.PluginStreamBadgeIcon.VERIFIED -> Icons.Rounded.Verified
+            com.nuvio.app.features.plugins.PluginStreamBadgeIcon.TORRENT -> Icons.Rounded.Bolt
+            com.nuvio.app.features.plugins.PluginStreamBadgeIcon.DIRECT -> Icons.Rounded.Public
+            com.nuvio.app.features.plugins.PluginStreamBadgeIcon.NONE -> Icons.Rounded.Label
+        }
+    }
+}
 
 private fun parseSanitizedPluginHexColor(raw: String?): Color? {
     val hex = com.nuvio.app.features.plugins.PluginStreamPresentationSanitizer.sanitizeHexColor(raw) ?: return null
@@ -236,16 +272,28 @@ internal fun StreamCard(
                         val bg = remember(badge.color, accentColor) {
                             parseSanitizedPluginHexColor(badge.color) ?: accentColor
                         } ?: MaterialTheme.colorScheme.primary
-                        Box(
+                        val iconVector = remember(badge) { pluginBadgeIconVector(badge) }
+                        Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(bg.copy(alpha = 0.22f))
+                                .background(bg.copy(alpha = 0.16f))
+                                .border(width = 0.75.dp, color = bg.copy(alpha = 0.55f), shape = RoundedCornerShape(6.dp))
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
+                            if (iconVector != null) {
+                                Icon(
+                                    imageVector = iconVector,
+                                    contentDescription = null,
+                                    tint = bg,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                            }
                             Text(
                                 text = badge.label,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                             )
