@@ -137,6 +137,7 @@ internal fun PluginRuntimeResult.toStreamItem(
         } ?: emptyList(),
         pluginSectionId = sectionId,
         pluginBadges = pluginBadges,
+        pluginCardMeta = cardMeta,
         pluginPresentation = com.nuvio.app.features.plugins.PluginStreamPresentationSanitizer.merge(
             scraper.streamPresentation,
             presentation,

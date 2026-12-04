@@ -52,6 +52,7 @@ data class StreamItem(
     val usenetEpisode: Int? = null,
     val pluginSectionId: String? = null,
     val pluginBadges: List<com.nuvio.app.features.plugins.PluginStreamBadge> = emptyList(),
+    val pluginCardMeta: com.nuvio.app.features.plugins.PluginStreamCardMeta? = null,
     val pluginPresentation: com.nuvio.app.features.plugins.PluginStreamPresentation? = null,
 ) {
     val streamLabel: String

@@ -27,11 +27,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Hd
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Label
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.SurroundSound
@@ -39,6 +42,7 @@ import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -126,7 +130,9 @@ internal fun StreamCard(
     outlined: Boolean = false,
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
-    val cardShape = RoundedCornerShape(12.dp)
+    val cardMeta = stream.pluginCardMeta
+    val isRichMediaCard = cardMeta != null
+    val cardShape = RoundedCornerShape(if (isRichMediaCard) 14.dp else 12.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
     val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() ||
@@ -148,7 +154,7 @@ internal fun StreamCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = if (isCompactCard) 54.dp else 68.dp)
+            .heightIn(min = if (isCompactCard && !isRichMediaCard) 54.dp else 68.dp)
             .shadow(
                 elevation = 2.dp,
                 shape = cardShape,
@@ -159,6 +165,7 @@ internal fun StreamCard(
             .background(
                 when {
                     isCurrent -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    isRichMediaCard -> Color.White.copy(alpha = 0.045f)
                     pluginAccentColor != null -> pluginAccentColor.copy(alpha = 0.08f)
                     else -> Color.White.copy(alpha = 0.05f)
                 },
@@ -168,6 +175,11 @@ internal fun StreamCard(
                     isCurrent || outlined -> Modifier.border(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.52f),
+                        shape = cardShape,
+                    )
+                    isRichMediaCard -> Modifier.border(
+                        width = 1.dp,
+                        color = Color.White.copy(alpha = 0.14f),
                         shape = cardShape,
                     )
                     pluginAccentColor != null -> Modifier.border(
@@ -204,6 +216,16 @@ internal fun StreamCard(
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (cardMeta != null) {
+            RichPluginStreamCardContent(
+                stream = stream,
+                cardMeta = cardMeta,
+                isCurrent = isCurrent,
+                currentLabel = currentLabel,
+                partyLabel = partyLabel,
+            )
+            return@Row
+        }
         Column(modifier = Modifier.weight(1f)) {
             if (hasBadges && badgePlacement == StreamBadgePlacement.TOP) {
                 StreamCardBadgeRow(
@@ -459,4 +481,235 @@ private fun StreamItem.instantServiceLabel(): String? {
         .ifBlank { status.providerName.trim() }
         .ifBlank { DebridProviders.displayName(status.providerId) }
     return "- $providerLabel Instant"
+}
+
+@Composable
+private fun RowScope.RichPluginStreamCardContent(
+    stream: StreamItem,
+    cardMeta: com.nuvio.app.features.plugins.PluginStreamCardMeta,
+    isCurrent: Boolean,
+    currentLabel: String?,
+    partyLabel: String?,
+) {
+    val resText = cardMeta.resolution.orEmpty()
+    val resUpper = resText.uppercase()
+    val tileColors = remember(resUpper) {
+        when {
+            "4K" in resUpper || "2160" in resUpper -> listOf(Color(0xFF28466E), Color(0xFF15253B))
+            "1080" in resUpper || "1440" in resUpper -> listOf(Color(0xFF24495C), Color(0xFF142834))
+            "720" in resUpper -> listOf(Color(0xFF3E5966), Color(0xFF22333B))
+            else -> listOf(Color(0xFF2D333B), Color(0xFF1C2026))
+        }
+    }
+
+    if (resText.isNotBlank()) {
+        val tileShape = RoundedCornerShape(12.dp)
+        Box(
+            modifier = Modifier
+                .size(62.dp)
+                .clip(tileShape)
+                .background(Brush.verticalGradient(tileColors))
+                .border(width = 1.dp, color = Color.White.copy(alpha = 0.16f), shape = tileShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = resText,
+                    color = Color.White,
+                    fontSize = if (resText.length <= 2) 20.sp else 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+                val tag = cardMeta.resolutionTag
+                if (!tag.isNullOrBlank()) {
+                    Text(
+                        text = tag,
+                        color = Color.White.copy(alpha = 0.68f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.width(14.dp))
+    }
+
+    Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stream.streamLabel,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val langTag = cardMeta.languageTag
+                if (!langTag.isNullOrBlank()) {
+                    val langShape = RoundedCornerShape(5.dp)
+                    Box(
+                        modifier = Modifier
+                            .clip(langShape)
+                            .background(Color.White.copy(alpha = 0.10f))
+                            .border(width = 0.75.dp, color = Color.White.copy(alpha = 0.20f), shape = langShape)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = langTag,
+                            color = Color.White.copy(alpha = 0.88f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                if (isCurrent && !currentLabel.isNullOrBlank()) {
+                    CurrentStreamBadge(label = currentLabel)
+                }
+                if (partyLabel != null) {
+                    Text(
+                        text = partyLabel,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val sizeText = cardMeta.sizeText
+                if (!sizeText.isNullOrBlank()) {
+                    Text(
+                        text = sizeText,
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+                val bitrateText = cardMeta.bitrateText
+                if (!bitrateText.isNullOrBlank()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Speed,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.70f),
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = bitrateText,
+                            color = Color.White.copy(alpha = 0.80f),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                val seeders = cardMeta.seeders
+                if (seeders != null && seeders > 0) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Person,
+                            contentDescription = null,
+                            tint = Color(0xFF34D399),
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = seeders.toString(),
+                            color = Color(0xFF34D399),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+
+        val subtitle = stream.streamSubtitle
+        if (!subtitle.isNullOrBlank()) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                color = Color.White.copy(alpha = 0.62f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        if (stream.pluginBadges.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                stream.pluginBadges.forEach { badge ->
+                    val labelUpper = badge.label.uppercase()
+                    val techIcon = remember(badge) {
+                        when {
+                            "DOLBY" in labelUpper || "ATMOS" in labelUpper -> Icons.Rounded.SurroundSound
+                            "DTS" in labelUpper -> Icons.Rounded.GraphicEq
+                            "SUB" in labelUpper -> Icons.Rounded.Subtitles
+                            else -> null
+                        }
+                    }
+                    val pillShape = RoundedCornerShape(6.dp)
+                    Row(
+                        modifier = Modifier
+                            .clip(pillShape)
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .border(width = 0.75.dp, color = Color.White.copy(alpha = 0.14f), shape = pillShape)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (techIcon != null) {
+                            Icon(
+                                imageVector = techIcon,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.85f),
+                                modifier = Modifier.size(13.dp),
+                            )
+                        }
+                        Text(
+                            text = badge.label,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.88f),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

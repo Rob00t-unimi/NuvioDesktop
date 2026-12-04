@@ -33,12 +33,29 @@ class PluginStreamPresentationTest {
         assertEquals(PluginStreamCardStyle.COMPACT, presentation.cardStyle)
         assertEquals(8, presentation.sections.size)
 
-        val rawBadges = (1..6).map { i ->
+        val rawBadges = (1..10).map { i ->
             mapOf("label" to "B$i", "icon" to "4k", "color" to "#AABBCC")
         }
         val badges = PluginStreamPresentationSanitizer.sanitizeBadges(rawBadges)
-        assertEquals(3, badges.size)
+        assertEquals(6, badges.size)
         assertEquals(PluginStreamBadgeIcon.FOUR_K, badges.first().icon)
+
+        val meta = PluginStreamPresentationSanitizer.sanitizeCardMeta(
+            mapOf(
+                "resolution" to "4K",
+                "resolutionTag" to "UHD",
+                "languageTag" to "ITA",
+                "sizeText" to "7.73 GB",
+                "bitrateText" to "~7.6 Mbps",
+                "seeders" to 9,
+            ),
+        )!!
+        assertEquals("4K", meta.resolution)
+        assertEquals("UHD", meta.resolutionTag)
+        assertEquals("ITA", meta.languageTag)
+        assertEquals("7.73 GB", meta.sizeText)
+        assertEquals("~7.6 Mbps", meta.bitrateText)
+        assertEquals(9, meta.seeders)
     }
 
     @Test

@@ -291,6 +291,18 @@ internal object PluginRuntime {
                             }
                         },
                     ),
+                    cardMeta = com.nuvio.app.features.plugins.PluginStreamPresentationSanitizer.sanitizeCardMeta(
+                        (item["cardMeta"] as? JsonObject)?.let { metaObj ->
+                            mapOf(
+                                "resolution" to metaObj.stringOrNull("resolution"),
+                                "resolutionTag" to metaObj.stringOrNull("resolutionTag"),
+                                "languageTag" to metaObj.stringOrNull("languageTag"),
+                                "sizeText" to metaObj.stringOrNull("sizeText"),
+                                "bitrateText" to metaObj.stringOrNull("bitrateText"),
+                                "seeders" to metaObj["seeders"]?.jsonPrimitive?.intOrNull,
+                            )
+                        },
+                    ),
                     presentation = dynamicPresentation,
                 )
             }.filter { it.url.isNotBlank() }
