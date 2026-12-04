@@ -7,17 +7,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -257,12 +261,20 @@ internal fun LazyListScope.homescreenSettingsContent(
                         isTablet = isTablet,
                         onCheckedChange = { HomeCatalogSettingsRepository.setScopedHeroEnabled(HomeTabScope.MOVIES, it) },
                     )
+                    val movieScopedCatalogs = items.filter { !it.isCollection && it.key.contains(":movie:", ignoreCase = true) }
+                    val movieOrderKeys = scopeUiState.moviesCatalogOrder
+                    val orderedMovieCatalogs = movieOrderKeys.mapNotNull { key -> movieScopedCatalogs.firstOrNull { it.key == key } } +
+                        movieScopedCatalogs.filterNot { it.key in movieOrderKeys }
+                    val orderedMovieKeys = orderedMovieCatalogs.map { it.key }
                     ScopedCatalogsDialogRow(
                         title = "${stringResource(Res.string.compose_nav_movies)} — ${stringResource(Res.string.layout_section_scope)}",
                         isTablet = isTablet,
-                        catalogItems = items.filter { !it.isCollection && it.key.contains(":movie:", ignoreCase = true) },
+                        catalogItems = orderedMovieCatalogs,
                         disabledKeys = scopeUiState.moviesDisabledCatalogKeys,
                         onToggle = { key -> HomeCatalogSettingsRepository.toggleScopedDisabledCatalogKey(HomeTabScope.MOVIES, key) },
+                        onMove = { key, delta ->
+                            HomeCatalogSettingsRepository.moveScopedCatalogKey(HomeTabScope.MOVIES, key, orderedMovieKeys, delta)
+                        },
                     )
                     val traktState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsState()
                     val movieTraktItems = traktState.listTabs
@@ -301,14 +313,22 @@ internal fun LazyListScope.homescreenSettingsContent(
                         isTablet = isTablet,
                         onCheckedChange = { HomeCatalogSettingsRepository.setScopedHeroEnabled(HomeTabScope.SERIES, it) },
                     )
+                    val seriesScopedCatalogs = items.filter {
+                        !it.isCollection && (it.key.contains(":series:", ignoreCase = true) || it.key.contains(":tv:", ignoreCase = true))
+                    }
+                    val seriesOrderKeys = scopeUiState.seriesCatalogOrder
+                    val orderedSeriesCatalogs = seriesOrderKeys.mapNotNull { key -> seriesScopedCatalogs.firstOrNull { it.key == key } } +
+                        seriesScopedCatalogs.filterNot { it.key in seriesOrderKeys }
+                    val orderedSeriesKeys = orderedSeriesCatalogs.map { it.key }
                     ScopedCatalogsDialogRow(
                         title = "${stringResource(Res.string.compose_nav_series)} — ${stringResource(Res.string.layout_section_scope)}",
                         isTablet = isTablet,
-                        catalogItems = items.filter {
-                            !it.isCollection && (it.key.contains(":series:", ignoreCase = true) || it.key.contains(":tv:", ignoreCase = true))
-                        },
+                        catalogItems = orderedSeriesCatalogs,
                         disabledKeys = scopeUiState.seriesDisabledCatalogKeys,
                         onToggle = { key -> HomeCatalogSettingsRepository.toggleScopedDisabledCatalogKey(HomeTabScope.SERIES, key) },
+                        onMove = { key, delta ->
+                            HomeCatalogSettingsRepository.moveScopedCatalogKey(HomeTabScope.SERIES, key, orderedSeriesKeys, delta)
+                        },
                     )
                     val traktSeriesState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsState()
                     val seriesTraktItems = traktSeriesState.listTabs
@@ -681,6 +701,7 @@ private fun ScopedCatalogsDialogRow(
     catalogItems: List<HomeCatalogSettingsItem>,
     disabledKeys: Set<String>,
     onToggle: (String) -> Unit,
+    onMove: ((String, Int) -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     var showDialog by rememberSaveable(title) { mutableStateOf(false) }
@@ -723,8 +744,13 @@ private fun ScopedCatalogsDialogRow(
             onDismissRequest = { showDialog = false },
             title = { Text(text = title) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    catalogItems.take(20).forEach { item ->
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    catalogItems.forEachIndexed { index, item ->
                         val isChecked = item.key !in disabledKeys
                         Row(
                             modifier = Modifier
@@ -744,7 +770,30 @@ private fun ScopedCatalogsDialogRow(
                                 color = tokens.colors.textPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
                             )
+                            if (onMove != null) {
+                                IconButton(
+                                    onClick = { onMove(item.key, -1) },
+                                    enabled = index > 0,
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowUp,
+                                        contentDescription = null,
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onMove(item.key, 1) },
+                                    enabled = index < catalogItems.lastIndex,
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = null,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
