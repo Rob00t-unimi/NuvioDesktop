@@ -589,13 +589,26 @@ object MetaDetailsRepository {
             it.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.DETAILS)
         }
         val base = withCustomPosterUrls(posterPattern)
-        if (!HomeCatalogSettingsRepository.snapshot().hideUnreleasedContent) return base
+        val snapshot = HomeCatalogSettingsRepository.snapshot()
+        if (!snapshot.hideUnreleasedContent) return base
         val todayIsoDate = CurrentDateProvider.todayIsoDate()
-        val releasedMoreLikeThis = base.moreLikeThis.filterReleasedItems(todayIsoDate)
+        val releasedMoreLikeThis = com.nuvio.app.features.tmdb.TmdbRegionalReleaseChecker.filterReleasedItemsSyncAndPrefetch(
+            items = base.moreLikeThis,
+            countryCode = snapshot.hideUnreleasedCountry,
+            releaseType = snapshot.hideUnreleasedReleaseType,
+            todayIsoDate = todayIsoDate,
+            onResolved = {},
+        )
         return base.copy(
             moreLikeThis = releasedMoreLikeThis,
             moreLikeThisSource = base.moreLikeThisSource.takeIf { releasedMoreLikeThis.isNotEmpty() },
-            collectionItems = base.collectionItems.filterReleasedItems(todayIsoDate),
+            collectionItems = com.nuvio.app.features.tmdb.TmdbRegionalReleaseChecker.filterReleasedItemsSyncAndPrefetch(
+                items = base.collectionItems,
+                countryCode = snapshot.hideUnreleasedCountry,
+                releaseType = snapshot.hideUnreleasedReleaseType,
+                todayIsoDate = todayIsoDate,
+                onResolved = {},
+            ),
         )
     }
 

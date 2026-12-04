@@ -5,6 +5,16 @@ import com.nuvio.app.core.time.isEpisodeReleaseAired
 
 private val yearRegex = Regex("""\b(19|20)\d{2}\b""")
 
+enum class RegionalReleaseType {
+    ALL,
+    DIGITAL_OR_PHYSICAL;
+
+    companion object {
+        fun fromKey(raw: String?): RegionalReleaseType =
+            entries.firstOrNull { it.name.equals(raw?.trim(), ignoreCase = true) } ?: ALL
+    }
+}
+
 internal fun MetaPreview.isUnreleased(
     todayIsoDate: String,
     nowEpochMs: Long = EpisodeReleaseDatePlatform.nowEpochMs(),

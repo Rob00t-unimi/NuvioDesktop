@@ -1314,6 +1314,14 @@
   <string name="settings_appearance_liquid_glass_description">Usa la barra dei pannelli nativa dell'iPhone su iOS 26 e versioni successive.</string>
   <string name="layout_hide_unreleased">Nascondi contenuti non rilasciati</string>
   <string name="layout_hide_unreleased_sub">Nascondi i film e le serie TV che non sono ancora stati rilasciati.</string>
+  <string name="layout_hide_unreleased_country">Nazione di rilascio</string>
+  <string name="layout_hide_unreleased_country_sub">Filtra per data di uscita nella nazione (es. IT) tramite TMDB, oppure Globale.</string>
+  <string name="layout_hide_unreleased_country_global">Globale</string>
+  <string name="layout_hide_unreleased_country_dialog_hint">Codice nazione ISO a 2 lettere (es. IT, US, GB)</string>
+  <string name="layout_hide_unreleased_release_type">Tipo di uscita Film</string>
+  <string name="layout_hide_unreleased_release_type_sub">Scegli se considerare rilasciati anche i film usciti solo al cinema.</string>
+  <string name="layout_hide_unreleased_release_type_all">Tutte le uscite (incluso Cinema)</string>
+  <string name="layout_hide_unreleased_release_type_digital">Solo Digitale / Streaming / Fisico</string>
   <string name="settings_hide_secret">Nascondi valore</string>
   <string name="settings_show_secret">Mostra valore</string>
   <string name="settings_continue_watching_blur_next_up_description">Sfoca le miniature del prossimo episodio in Inizia a guardare per evitare spoiler.</string>

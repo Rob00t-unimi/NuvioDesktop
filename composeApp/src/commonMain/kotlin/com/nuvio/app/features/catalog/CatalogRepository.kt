@@ -214,9 +214,15 @@ object CatalogRepository {
         )
 }
 
-private fun CatalogPage.withUnreleasedFilter(hideUnreleasedContent: Boolean): CatalogPage {
+private suspend fun CatalogPage.withUnreleasedFilter(hideUnreleasedContent: Boolean): CatalogPage {
     if (!hideUnreleasedContent) return this
-    val filteredItems = items.filterReleasedItems(CurrentDateProvider.todayIsoDate())
+    val snapshot = HomeCatalogSettingsRepository.snapshot()
+    val filteredItems = com.nuvio.app.features.tmdb.TmdbRegionalReleaseChecker.filterReleasedItems(
+        items = items,
+        countryCode = snapshot.hideUnreleasedCountry,
+        releaseType = snapshot.hideUnreleasedReleaseType,
+        todayIsoDate = CurrentDateProvider.todayIsoDate(),
+    )
     return if (filteredItems.size == items.size) this else copy(items = filteredItems)
 }
 

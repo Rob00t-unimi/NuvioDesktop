@@ -15,10 +15,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -41,11 +45,20 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsItem
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.home.RegionalReleaseType
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.action_reset
 import nuvio.composeapp.generated.resources.layout_hide_unreleased
+import nuvio.composeapp.generated.resources.layout_hide_unreleased_country
+import nuvio.composeapp.generated.resources.layout_hide_unreleased_country_dialog_hint
+import nuvio.composeapp.generated.resources.layout_hide_unreleased_country_global
+import nuvio.composeapp.generated.resources.layout_hide_unreleased_country_sub
+import nuvio.composeapp.generated.resources.layout_hide_unreleased_release_type
+import nuvio.composeapp.generated.resources.layout_hide_unreleased_release_type_all
+import nuvio.composeapp.generated.resources.layout_hide_unreleased_release_type_digital
+import nuvio.composeapp.generated.resources.layout_hide_unreleased_release_type_sub
 import nuvio.composeapp.generated.resources.layout_hide_unreleased_sub
 import nuvio.composeapp.generated.resources.layout_catalog_type
 import nuvio.composeapp.generated.resources.layout_catalog_type_sub
@@ -122,6 +135,100 @@ internal fun LazyListScope.homescreenSettingsContent(
                     isTablet = isTablet,
                     onCheckedChange = HomeCatalogSettingsRepository::setHideUnreleasedContent,
                 )
+                if (hideUnreleasedContent) {
+                    val repoState by HomeCatalogSettingsRepository.uiState.collectAsState()
+                    var showCountryDialog by remember { mutableStateOf(false) }
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.layout_hide_unreleased_country),
+                        description = stringResource(Res.string.layout_hide_unreleased_country_sub),
+                        isTablet = isTablet,
+                        trailingContent = {
+                            Text(
+                                text = repoState.hideUnreleasedCountry.ifBlank {
+                                    stringResource(Res.string.layout_hide_unreleased_country_global)
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.nuvio.colors.textSecondary,
+                            )
+                        },
+                        onClick = { showCountryDialog = true },
+                    )
+                    if (showCountryDialog) {
+                        var draft by remember(repoState.hideUnreleasedCountry) {
+                            mutableStateOf(repoState.hideUnreleasedCountry)
+                        }
+                        AlertDialog(
+                            onDismissRequest = { showCountryDialog = false },
+                            title = { Text(stringResource(Res.string.layout_hide_unreleased_country)) },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(
+                                        text = stringResource(Res.string.layout_hide_unreleased_country_dialog_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    OutlinedTextField(
+                                        value = draft,
+                                        onValueChange = { input ->
+                                            draft = input.uppercase().filter { it in 'A'..'Z' }.take(2)
+                                        },
+                                        singleLine = true,
+                                        placeholder = { Text("IT") },
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("" to stringResource(Res.string.layout_hide_unreleased_country_global), "IT" to "IT", "US" to "US", "GB" to "GB").forEach { (code, label) ->
+                                            TextButton(onClick = {
+                                                HomeCatalogSettingsRepository.setHideUnreleasedCountry(code)
+                                                showCountryDialog = false
+                                            }) {
+                                                Text(label)
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    HomeCatalogSettingsRepository.setHideUnreleasedCountry(draft)
+                                    showCountryDialog = false
+                                }) {
+                                    Text("OK")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showCountryDialog = false }) {
+                                    Text("Cancel")
+                                }
+                            },
+                        )
+                    }
+                    if (repoState.hideUnreleasedCountry.isNotBlank()) {
+                        val nextType = if (repoState.hideUnreleasedReleaseType == RegionalReleaseType.ALL) {
+                            RegionalReleaseType.DIGITAL_OR_PHYSICAL
+                        } else {
+                            RegionalReleaseType.ALL
+                        }
+                        val currentLabel = if (repoState.hideUnreleasedReleaseType == RegionalReleaseType.ALL) {
+                            stringResource(Res.string.layout_hide_unreleased_release_type_all)
+                        } else {
+                            stringResource(Res.string.layout_hide_unreleased_release_type_digital)
+                        }
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsNavigationRow(
+                            title = stringResource(Res.string.layout_hide_unreleased_release_type),
+                            description = stringResource(Res.string.layout_hide_unreleased_release_type_sub),
+                            isTablet = isTablet,
+                            trailingContent = {
+                                Text(
+                                    text = currentLabel,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.nuvio.colors.textSecondary,
+                                )
+                            },
+                            onClick = { HomeCatalogSettingsRepository.setHideUnreleasedReleaseType(nextType) },
+                        )
+                    }
+                }
             }
         }
     }

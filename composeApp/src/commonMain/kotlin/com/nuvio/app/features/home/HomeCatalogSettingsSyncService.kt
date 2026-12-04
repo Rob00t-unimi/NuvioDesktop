@@ -41,6 +41,8 @@ data class SyncCatalogItem(
 data class SyncHomeCatalogPayload(
     @SerialName("show_catalog_type") val showCatalogType: Boolean = true,
     @SerialName("hide_unreleased_content") val hideUnreleasedContent: Boolean = false,
+    @SerialName("hide_unreleased_country") val hideUnreleasedCountry: String = "",
+    @SerialName("hide_unreleased_release_type") val hideUnreleasedReleaseType: String = "ALL",
     val items: List<SyncCatalogItem> = emptyList(),
 )
 
@@ -218,6 +220,16 @@ object HomeCatalogSettingsSyncService {
                 decoded.hideUnreleasedContent
             } else {
                 localPayload.hideUnreleasedContent
+            },
+            hideUnreleasedCountry = if (settingsJson.containsKey("hide_unreleased_country")) {
+                decoded.hideUnreleasedCountry
+            } else {
+                localPayload.hideUnreleasedCountry
+            },
+            hideUnreleasedReleaseType = if (settingsJson.containsKey("hide_unreleased_release_type")) {
+                decoded.hideUnreleasedReleaseType
+            } else {
+                localPayload.hideUnreleasedReleaseType
             },
         )
     }.getOrNull()
