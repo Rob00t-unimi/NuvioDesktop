@@ -199,6 +199,7 @@ fun HomeScreen(
                 }
                 ScopedHomePrefs(
                     heroEnabled = homeSettingsUiState.moviesHeroEnabled,
+                    orderKeys = homeSettingsUiState.moviesCatalogOrder,
                     disabledKeys = homeSettingsUiState.moviesDisabledCatalogKeys,
                     extraSections = extra,
                 )
@@ -226,6 +227,7 @@ fun HomeScreen(
                 }
                 ScopedHomePrefs(
                     heroEnabled = homeSettingsUiState.seriesHeroEnabled,
+                    orderKeys = homeSettingsUiState.seriesCatalogOrder,
                     disabledKeys = homeSettingsUiState.seriesDisabledCatalogKeys,
                     extraSections = extra,
                 )
