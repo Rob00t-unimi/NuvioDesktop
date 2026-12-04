@@ -676,19 +676,11 @@ object TraktLibraryRepository {
     }
 
     private suspend fun fetchHistoryShows(headers: Map<String, String>): List<LibraryItem> {
-        val all = mutableListOf<TraktWatchedShowDto>()
-        var page = 1
-        while (true) {
-            val response = getJsonResponse(
-                headers = headers,
-                url = "$BASE_URL/sync/watched/shows?extended=full,images&page=$page&limit=250",
-            )
-            val pageItems = json.decodeFromString<List<TraktWatchedShowDto>>(response.body)
-            all.addAll(pageItems)
-            val pageCount = response.headerInt("x-pagination-page-count") ?: page
-            if (page >= pageCount || pageItems.size < 250) break
-            page += 1
-        }
+        val response = getJsonResponse(
+            headers = headers,
+            url = "$BASE_URL/sync/watched/shows?extended=noseasons,images",
+        )
+        val all = json.decodeFromString<List<TraktWatchedShowDto>>(response.body)
         val seen = HashSet<String>()
         return all.mapNotNull { dto ->
             val show = dto.show ?: return@mapNotNull null
@@ -960,8 +952,11 @@ object TraktLibraryRepository {
         ).takeIf { it.isNotBlank() }
             ?: return null
 
+        val imdbId = ids?.imdb?.trim()?.takeIf { it.startsWith("tt", ignoreCase = true) }
         val poster = media.images.traktBestPosterUrl()
+            ?: imdbId?.let { "https://images.metahub.space/poster/medium/$it/img" }
         val banner = media.images.traktBestBackdropUrl()
+            ?: imdbId?.let { "https://images.metahub.space/background/medium/$it/img" }
         val logo = media.images.traktBestLogoUrl()
 
         return LibraryItem(

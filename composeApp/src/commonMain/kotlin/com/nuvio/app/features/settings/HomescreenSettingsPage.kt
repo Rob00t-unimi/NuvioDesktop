@@ -350,6 +350,36 @@ internal fun LazyListScope.homescreenSettingsContent(
             )
         }
     }
+    item {
+        val repoState by HomeCatalogSettingsRepository.uiState.collectAsState()
+        val traktState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsState()
+        val libraryDisplay by com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState.collectAsState()
+        val traktItems = remember(traktState.listTabs, libraryDisplay.traktListOrder) {
+            val orderIndex = libraryDisplay.traktListOrder.withIndex().associate { it.value to it.index }
+            traktState.listTabs.sortedBy { orderIndex[it.key] ?: Int.MAX_VALUE }
+        }
+        if (traktItems.isNotEmpty()) {
+            SettingsSection(
+                title = stringResource(Res.string.layout_trakt_sections),
+                isTablet = isTablet,
+            ) {
+                SettingsGroup(isTablet = isTablet) {
+                    traktItems.forEachIndexed { idx, tab ->
+                        if (idx > 0) SettingsGroupDivider(isTablet = isTablet)
+                        val displayTitle = libraryDisplay.traktListCustomNames[tab.key]?.takeIf { it.isNotBlank() } ?: tab.title
+                        SettingsSwitchRow(
+                            title = displayTitle,
+                            checked = tab.key in repoState.homeTraktSectionKeys,
+                            isTablet = isTablet,
+                            onCheckedChange = {
+                                HomeCatalogSettingsRepository.toggleScopedTraktSectionKey(HomeTabScope.HOME, tab.key)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 internal fun LazyListScope.scopedHomescreenSettingsContent(

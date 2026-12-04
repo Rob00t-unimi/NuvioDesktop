@@ -37,6 +37,8 @@ data class LibraryDisplaySettingsUiState(
     val selectedType: String? = null,
     val hiddenTraktListKeys: Set<String> = emptySet(),
     val importedTraktListSpecs: Set<String> = emptySet(),
+    val traktListOrder: List<String> = emptyList(),
+    val traktListCustomNames: Map<String, String> = emptyMap(),
 )
 
 object LibraryDisplaySettingsRepository {
@@ -109,6 +111,31 @@ object LibraryDisplaySettingsRepository {
         val current = _uiState.value.importedTraktListSpecs
         if (spec !in current) return
         _uiState.value = _uiState.value.copy(importedTraktListSpecs = current - spec)
+        persist()
+    }
+
+    fun moveTraktList(key: String, availableKeys: List<String>, delta: Int) {
+        ensureLoaded()
+        if (delta == 0) return
+        val currentOrder = _uiState.value.traktListOrder
+        val effective = (currentOrder.filter { it in availableKeys } + availableKeys.filterNot { it in currentOrder })
+            .toMutableList()
+        val index = effective.indexOf(key)
+        if (index < 0) return
+        val target = index + delta
+        if (target !in effective.indices) return
+        effective.add(target, effective.removeAt(index))
+        _uiState.value = _uiState.value.copy(traktListOrder = effective)
+        persist()
+    }
+
+    fun setTraktListCustomName(key: String, customName: String) {
+        ensureLoaded()
+        val trimmed = customName.trim()
+        val current = _uiState.value.traktListCustomNames
+        val updated = if (trimmed.isEmpty()) current - key else current + (key to trimmed)
+        if (updated == current) return
+        _uiState.value = _uiState.value.copy(traktListCustomNames = updated)
         persist()
     }
 
@@ -340,6 +367,8 @@ internal fun encodeLibraryDisplaySettings(state: LibraryDisplaySettingsUiState):
             selectedType = state.selectedType,
             hiddenTraktListKeys = state.hiddenTraktListKeys,
             importedTraktListSpecs = state.importedTraktListSpecs,
+            traktListOrder = state.traktListOrder,
+            traktListCustomNames = state.traktListCustomNames,
         ),
     )
 
@@ -362,6 +391,8 @@ internal fun decodeLibraryDisplaySettings(payload: String?): LibraryDisplaySetti
         selectedType = stored?.selectedType,
         hiddenTraktListKeys = stored?.hiddenTraktListKeys.orEmpty(),
         importedTraktListSpecs = stored?.importedTraktListSpecs.orEmpty(),
+        traktListOrder = stored?.traktListOrder.orEmpty(),
+        traktListCustomNames = stored?.traktListCustomNames.orEmpty(),
     )
 }
 
@@ -403,6 +434,8 @@ private data class StoredLibraryDisplaySettings(
     @SerialName("selected_type") val selectedType: String? = null,
     @SerialName("hidden_trakt_list_keys") val hiddenTraktListKeys: Set<String> = emptySet(),
     @SerialName("imported_trakt_list_specs") val importedTraktListSpecs: Set<String> = emptySet(),
+    @SerialName("trakt_list_order") val traktListOrder: List<String> = emptyList(),
+    @SerialName("trakt_list_custom_names") val traktListCustomNames: Map<String, String> = emptyMap(),
 )
 
 private fun libraryProviderOrderComparator(ranks: Map<String, Int>): Comparator<LibraryItem> =

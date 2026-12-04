@@ -182,9 +182,22 @@ fun LibraryScreen(
         if (!screenActive) listState.stopScroll()
     }
     val isRemoteSource = uiState.sourceMode != LibrarySourceMode.LOCAL
-    val visibleSections = remember(uiState.sections, uiState.sourceMode, displaySettings.hiddenTraktListKeys) {
+    val visibleSections = remember(
+        uiState.sections,
+        uiState.sourceMode,
+        displaySettings.hiddenTraktListKeys,
+        displaySettings.traktListOrder,
+        displaySettings.traktListCustomNames,
+    ) {
         if (uiState.sourceMode == LibrarySourceMode.TRAKT) {
-            uiState.sections.filter { it.type !in displaySettings.hiddenTraktListKeys }
+            val orderIndex = displaySettings.traktListOrder.withIndex().associate { it.value to it.index }
+            uiState.sections
+                .filter { it.type !in displaySettings.hiddenTraktListKeys }
+                .sortedBy { orderIndex[it.type] ?: Int.MAX_VALUE }
+                .map { section ->
+                    val customName = displaySettings.traktListCustomNames[section.type]?.takeIf { it.isNotBlank() }
+                    if (customName != null) section.copy(displayTitle = customName) else section
+                }
         } else {
             uiState.sections
         }

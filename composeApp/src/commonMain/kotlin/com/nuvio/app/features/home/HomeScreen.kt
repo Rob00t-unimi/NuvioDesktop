@@ -173,65 +173,49 @@ fun HomeScreen(
         HomeTabScope.SERIES -> homeSettingsUiState.seriesHeroEnabled
     }
     val traktUiState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsStateWithLifecycle()
-    val scopedPrefs = remember(tabScope, homeSettingsUiState, traktUiState) {
+    val libraryDisplaySettings by com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState.collectAsStateWithLifecycle()
+    val scopedPrefs = remember(tabScope, homeSettingsUiState, traktUiState, libraryDisplaySettings) {
+        fun buildTraktExtraSections(selectedKeys: Set<String>, filterByScope: Boolean): List<HomeCatalogSection> {
+            if (selectedKeys.isEmpty()) return emptyList()
+            val orderIndex = libraryDisplaySettings.traktListOrder.withIndex().associate { it.value to it.index }
+            return traktUiState.listTabs
+                .filter { it.key in selectedKeys }
+                .sortedBy { orderIndex[it.key] ?: Int.MAX_VALUE }
+                .mapNotNull { tab ->
+                    val rawItems = traktUiState.entriesByList[tab.key].orEmpty()
+                    val items = (if (filterByScope) rawItems.filter { tabScope.matchesCatalogType(it.type) } else rawItems)
+                        .map { it.toMetaPreview() }
+                    val displayTitle = libraryDisplaySettings.traktListCustomNames[tab.key]
+                        ?.takeIf { it.isNotBlank() } ?: tab.title
+                    if (items.isEmpty()) null else HomeCatalogSection(
+                        key = tab.key,
+                        title = displayTitle,
+                        subtitle = "Trakt",
+                        addonName = "Trakt",
+                        target = com.nuvio.app.features.catalog.CatalogTarget.Library(
+                            contentType = if (tabScope == HomeTabScope.SERIES) "series" else "movie",
+                            sectionType = tab.key,
+                        ),
+                        items = items,
+                    )
+                }
+        }
         when (tabScope) {
-            HomeTabScope.HOME -> ScopedHomePrefs()
-            HomeTabScope.MOVIES -> {
-                val extra = if (homeSettingsUiState.moviesTraktSectionKeys.isEmpty()) {
-                    emptyList()
-                } else {
-                    traktUiState.listTabs.filter { it.key in homeSettingsUiState.moviesTraktSectionKeys }.mapNotNull { tab ->
-                        val items = traktUiState.entriesByList[tab.key].orEmpty()
-                            .filter { tabScope.matchesCatalogType(it.type) }
-                            .map { it.toMetaPreview() }
-                        if (items.isEmpty()) null else HomeCatalogSection(
-                            key = tab.key,
-                            title = tab.title,
-                            subtitle = "Trakt",
-                            addonName = "Trakt",
-                            target = com.nuvio.app.features.catalog.CatalogTarget.Library(
-                                contentType = "movie",
-                                sectionType = tab.key,
-                            ),
-                            items = items,
-                        )
-                    }
-                }
-                ScopedHomePrefs(
-                    heroEnabled = homeSettingsUiState.moviesHeroEnabled,
-                    orderKeys = homeSettingsUiState.moviesCatalogOrder,
-                    disabledKeys = homeSettingsUiState.moviesDisabledCatalogKeys,
-                    extraSections = extra,
-                )
-            }
-            HomeTabScope.SERIES -> {
-                val extra = if (homeSettingsUiState.seriesTraktSectionKeys.isEmpty()) {
-                    emptyList()
-                } else {
-                    traktUiState.listTabs.filter { it.key in homeSettingsUiState.seriesTraktSectionKeys }.mapNotNull { tab ->
-                        val items = traktUiState.entriesByList[tab.key].orEmpty()
-                            .filter { tabScope.matchesCatalogType(it.type) }
-                            .map { it.toMetaPreview() }
-                        if (items.isEmpty()) null else HomeCatalogSection(
-                            key = tab.key,
-                            title = tab.title,
-                            subtitle = "Trakt",
-                            addonName = "Trakt",
-                            target = com.nuvio.app.features.catalog.CatalogTarget.Library(
-                                contentType = "series",
-                                sectionType = tab.key,
-                            ),
-                            items = items,
-                        )
-                    }
-                }
-                ScopedHomePrefs(
-                    heroEnabled = homeSettingsUiState.seriesHeroEnabled,
-                    orderKeys = homeSettingsUiState.seriesCatalogOrder,
-                    disabledKeys = homeSettingsUiState.seriesDisabledCatalogKeys,
-                    extraSections = extra,
-                )
-            }
+            HomeTabScope.HOME -> ScopedHomePrefs(
+                extraSections = buildTraktExtraSections(homeSettingsUiState.homeTraktSectionKeys, filterByScope = false),
+            )
+            HomeTabScope.MOVIES -> ScopedHomePrefs(
+                heroEnabled = homeSettingsUiState.moviesHeroEnabled,
+                orderKeys = homeSettingsUiState.moviesCatalogOrder,
+                disabledKeys = homeSettingsUiState.moviesDisabledCatalogKeys,
+                extraSections = buildTraktExtraSections(homeSettingsUiState.moviesTraktSectionKeys, filterByScope = true),
+            )
+            HomeTabScope.SERIES -> ScopedHomePrefs(
+                heroEnabled = homeSettingsUiState.seriesHeroEnabled,
+                orderKeys = homeSettingsUiState.seriesCatalogOrder,
+                disabledKeys = homeSettingsUiState.seriesDisabledCatalogKeys,
+                extraSections = buildTraktExtraSections(homeSettingsUiState.seriesTraktSectionKeys, filterByScope = true),
+            )
         }
     }
     val homeUiState = remember(rawHomeUiState, tabScope, scopedPrefs) {

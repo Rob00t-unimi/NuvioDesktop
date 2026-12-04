@@ -14,6 +14,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -68,7 +72,11 @@ fun LibraryListManagementDialog(
     errorMessage: String? = null,
     isTraktSource: Boolean = false,
     hiddenTraktListKeys: Set<String> = emptySet(),
+    traktListOrder: List<String> = emptyList(),
+    traktListCustomNames: Map<String, String> = emptyMap(),
     onToggleTraktVisibility: (String) -> Unit = {},
+    onMoveTraktList: (String, List<String>, Int) -> Unit = { _, _, _ -> },
+    onRenameTraktList: (String, String) -> Unit = { _, _ -> },
     onImportTraktPublicList: (String) -> Unit = {},
     onRemoveImportedTraktList: (String) -> Unit = {},
 ) {
@@ -124,33 +132,55 @@ fun LibraryListManagementDialog(
                     if (isTraktSource && tabs.isNotEmpty()) {
                         var importInput by remember { mutableStateOf("") }
                         var importError by remember { mutableStateOf(false) }
+                        var renamingTab by remember { mutableStateOf<TrackingLibraryTab?>(null) }
+                        val orderedTabs = remember(tabs, traktListOrder) {
+                            val orderIndex = traktListOrder.withIndex().associate { it.value to it.index }
+                            tabs.sortedBy { orderIndex[it.key] ?: Int.MAX_VALUE }
+                        }
+                        val orderedKeys = remember(orderedTabs) { orderedTabs.map { it.key } }
                         Text(
                             text = stringResource(Res.string.library_manage_visibility_title),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        tabs.forEach { tab ->
+                        orderedTabs.forEachIndexed { index, tab ->
                             val isVisible = tab.key !in hiddenTraktListKeys
                             val isImported = tab.key.startsWith(com.nuvio.app.features.trakt.TRAKT_IMPORTED_LIST_PREFIX)
+                            val displayName = traktListCustomNames[tab.key]?.takeIf { it.isNotBlank() } ?: tab.title
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { onToggleTraktVisibility(tab.key) }
                                     .padding(vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Checkbox(
                                     checked = isVisible,
                                     onCheckedChange = { onToggleTraktVisibility(tab.key) },
                                 )
                                 Text(
-                                    text = tab.title,
+                                    text = displayName,
                                     modifier = Modifier.weight(1f),
                                     style = MaterialTheme.typography.bodyMedium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                IconButton(
+                                    onClick = { onMoveTraktList(tab.key, orderedKeys, -1) },
+                                    enabled = index > 0,
+                                ) {
+                                    Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null)
+                                }
+                                IconButton(
+                                    onClick = { onMoveTraktList(tab.key, orderedKeys, 1) },
+                                    enabled = index < orderedTabs.lastIndex,
+                                ) {
+                                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null)
+                                }
+                                IconButton(onClick = { renamingTab = tab }) {
+                                    Icon(Icons.Rounded.Edit, contentDescription = null)
+                                }
                                 if (isImported) {
                                     IconButton(onClick = { onRemoveImportedTraktList(tab.key) }) {
                                         Icon(
@@ -161,6 +191,39 @@ fun LibraryListManagementDialog(
                                     }
                                 }
                             }
+                        }
+                        renamingTab?.let { targetTab ->
+                            var draftName by remember(targetTab.key) {
+                                mutableStateOf(traktListCustomNames[targetTab.key].orEmpty().ifBlank { targetTab.title })
+                            }
+                            AlertDialog(
+                                onDismissRequest = { renamingTab = null },
+                                title = { Text(targetTab.title) },
+                                text = {
+                                    OutlinedTextField(
+                                        value = draftName,
+                                        onValueChange = { draftName = it },
+                                        singleLine = true,
+                                        placeholder = { Text(targetTab.title) },
+                                    )
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = {
+                                        onRenameTraktList(targetTab.key, if (draftName.trim() == targetTab.title) "" else draftName)
+                                        renamingTab = null
+                                    }) {
+                                        Text(stringResource(Res.string.action_save))
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = {
+                                        onRenameTraktList(targetTab.key, "")
+                                        renamingTab = null
+                                    }) {
+                                        Text("Reset")
+                                    }
+                                },
+                            )
                         }
                         Text(
                             text = stringResource(Res.string.library_import_public_list_title),

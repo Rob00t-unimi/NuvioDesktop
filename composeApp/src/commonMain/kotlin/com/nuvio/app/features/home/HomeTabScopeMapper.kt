@@ -20,7 +20,9 @@ internal fun HomeUiState.forTabScope(
     scope: HomeTabScope,
     prefs: ScopedHomePrefs,
 ): HomeUiState {
-    if (scope == HomeTabScope.HOME) return this
+    if (scope == HomeTabScope.HOME) {
+        return if (prefs.extraSections.isEmpty()) this else copy(sections = sections + prefs.extraSections)
+    }
 
     val orderIndex = prefs.orderKeys.withIndex().associate { it.value to it.index }
     val matchingSections = sections.filter { section ->

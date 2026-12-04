@@ -57,6 +57,7 @@ data class HomeCatalogSettingsUiState(
     val seriesDisabledCatalogKeys: Set<String> = emptySet(),
     val moviesCatalogOrder: List<String> = emptyList(),
     val seriesCatalogOrder: List<String> = emptyList(),
+    val homeTraktSectionKeys: Set<String> = emptySet(),
     val moviesTraktSectionKeys: Set<String> = emptySet(),
     val seriesTraktSectionKeys: Set<String> = emptySet(),
     val followAddonsOrder: Boolean = false,
@@ -124,6 +125,7 @@ private data class StoredHomeCatalogSettingsPayload(
     val seriesDisabledCatalogKeys: Set<String> = emptySet(),
     val moviesCatalogOrder: List<String> = emptyList(),
     val seriesCatalogOrder: List<String> = emptyList(),
+    val homeTraktSectionKeys: Set<String> = emptySet(),
     val moviesTraktSectionKeys: Set<String> = emptySet(),
     val seriesTraktSectionKeys: Set<String> = emptySet(),
     val followAddonsOrder: Boolean = false,
@@ -174,6 +176,7 @@ object HomeCatalogSettingsRepository {
     private var seriesDisabledCatalogKeys: Set<String> = emptySet()
     private var moviesCatalogOrder: List<String> = emptyList()
     private var seriesCatalogOrder: List<String> = emptyList()
+    private var homeTraktSectionKeys: Set<String> = emptySet()
     private var moviesTraktSectionKeys: Set<String> = emptySet()
     private var seriesTraktSectionKeys: Set<String> = emptySet()
     private var followAddonsOrder = false
@@ -194,6 +197,7 @@ object HomeCatalogSettingsRepository {
         seriesDisabledCatalogKeys = emptySet()
         moviesCatalogOrder = emptyList()
         seriesCatalogOrder = emptyList()
+        homeTraktSectionKeys = emptySet()
         moviesTraktSectionKeys = emptySet()
         seriesTraktSectionKeys = emptySet()
         followAddonsOrder = false
@@ -368,7 +372,15 @@ object HomeCatalogSettingsRepository {
     fun toggleScopedTraktSectionKey(scope: HomeTabScope, key: String) {
         ensureLoaded()
         when (scope) {
-            HomeTabScope.HOME -> Unit
+            HomeTabScope.HOME -> {
+                homeTraktSectionKeys = if (key in homeTraktSectionKeys) {
+                    homeTraktSectionKeys - key
+                } else {
+                    homeTraktSectionKeys + key
+                }
+                publish()
+                persist()
+            }
             HomeTabScope.MOVIES -> {
                 moviesTraktSectionKeys = if (key in moviesTraktSectionKeys) {
                     moviesTraktSectionKeys - key
@@ -585,6 +597,7 @@ object HomeCatalogSettingsRepository {
             seriesDisabledCatalogKeys = parsedPayload.seriesDisabledCatalogKeys
             moviesCatalogOrder = parsedPayload.moviesCatalogOrder
             seriesCatalogOrder = parsedPayload.seriesCatalogOrder
+            homeTraktSectionKeys = parsedPayload.homeTraktSectionKeys
             moviesTraktSectionKeys = parsedPayload.moviesTraktSectionKeys
             seriesTraktSectionKeys = parsedPayload.seriesTraktSectionKeys
             followAddonsOrder = parsedPayload.followAddonsOrder
@@ -715,6 +728,7 @@ object HomeCatalogSettingsRepository {
             seriesDisabledCatalogKeys = seriesDisabledCatalogKeys,
             moviesCatalogOrder = moviesCatalogOrder,
             seriesCatalogOrder = seriesCatalogOrder,
+            homeTraktSectionKeys = homeTraktSectionKeys,
             moviesTraktSectionKeys = moviesTraktSectionKeys,
             seriesTraktSectionKeys = seriesTraktSectionKeys,
             followAddonsOrder = followAddonsOrder,
@@ -739,6 +753,7 @@ object HomeCatalogSettingsRepository {
                 seriesDisabledCatalogKeys = seriesDisabledCatalogKeys,
                 moviesCatalogOrder = moviesCatalogOrder,
                 seriesCatalogOrder = seriesCatalogOrder,
+                homeTraktSectionKeys = homeTraktSectionKeys,
                 moviesTraktSectionKeys = moviesTraktSectionKeys,
                 seriesTraktSectionKeys = seriesTraktSectionKeys,
                 followAddonsOrder = followAddonsOrder,

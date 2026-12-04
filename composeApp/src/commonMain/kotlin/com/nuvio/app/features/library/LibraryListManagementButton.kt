@@ -60,7 +60,11 @@ internal fun LibraryListManagementButton() {
             onDismiss = controller::dismiss,
             isTraktSource = provider.providerId == TrackingProviderId.TRAKT,
             hiddenTraktListKeys = displaySettings.hiddenTraktListKeys,
+            traktListOrder = displaySettings.traktListOrder,
+            traktListCustomNames = displaySettings.traktListCustomNames,
             onToggleTraktVisibility = LibraryDisplaySettingsRepository::toggleTraktListVisibility,
+            onMoveTraktList = LibraryDisplaySettingsRepository::moveTraktList,
+            onRenameTraktList = LibraryDisplaySettingsRepository::setTraktListCustomName,
             onImportTraktPublicList = { spec ->
                 LibraryDisplaySettingsRepository.addImportedTraktList(spec)
                 scope.launch { com.nuvio.app.features.trakt.TraktLibraryRepository.refreshNow() }
