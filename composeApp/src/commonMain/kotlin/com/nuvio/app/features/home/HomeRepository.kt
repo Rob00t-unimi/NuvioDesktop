@@ -259,8 +259,17 @@ object HomeRepository {
         val todayIsoDate = if (snapshot.hideUnreleasedContent) CurrentDateProvider.todayIsoDate() else null
         CustomPosterUrlRepository.ensureLoaded()
         val posterPattern = CustomPosterUrlRepository.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.HOME)
-        fun HomeCatalogSection.withReleaseFilter(): HomeCatalogSection =
-            if (todayIsoDate == null) this else filterReleasedItems(todayIsoDate)
+        fun HomeCatalogSection.withReleaseFilter(): HomeCatalogSection {
+            if (todayIsoDate == null) return this
+            val filtered = com.nuvio.app.features.tmdb.TmdbRegionalReleaseChecker.filterReleasedItemsSyncAndPrefetch(
+                items = items,
+                countryCode = snapshot.hideUnreleasedCountry,
+                releaseType = snapshot.hideUnreleasedReleaseType,
+                todayIsoDate = todayIsoDate,
+                onResolved = { applyCurrentSettings() },
+            )
+            return if (filtered.size == items.size) this else copy(items = filtered)
+        }
         fun HomeCatalogSection.withPosterOverlay(): HomeCatalogSection =
             copy(items = items.reapplyCustomPosterUrls(posterPattern))
 
@@ -578,8 +587,14 @@ object HomeRepository {
             }
         }
         val items = page.items
-        return if (HomeCatalogSettingsRepository.snapshot().hideUnreleasedContent) {
-            items.filterReleasedItems(CurrentDateProvider.todayIsoDate())
+        val snapshot = HomeCatalogSettingsRepository.snapshot()
+        return if (snapshot.hideUnreleasedContent) {
+            com.nuvio.app.features.tmdb.TmdbRegionalReleaseChecker.filterReleasedItems(
+                items = items,
+                countryCode = snapshot.hideUnreleasedCountry,
+                releaseType = snapshot.hideUnreleasedReleaseType,
+                todayIsoDate = CurrentDateProvider.todayIsoDate(),
+            )
         } else {
             items
         }
@@ -611,6 +626,10 @@ object HomeRepository {
         append(requestKey.orEmpty())
         append("|hideUnreleased=")
         append(snapshot.hideUnreleasedContent)
+        append('|')
+        append(snapshot.hideUnreleasedCountry)
+        append('|')
+        append(snapshot.hideUnreleasedReleaseType.name)
         append("|collections=")
         collections.forEach { collection ->
             val preference = snapshot.preferences["collection_${collection.id}"]

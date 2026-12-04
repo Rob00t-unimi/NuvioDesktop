@@ -482,9 +482,15 @@ object FolderDetailRepository {
 
 private fun Boolean?.orFalse(): Boolean = this == true
 
-private fun CatalogPage.withUnreleasedFilter(): CatalogPage {
-    if (!HomeCatalogSettingsRepository.snapshot().hideUnreleasedContent) return this
-    val filteredItems = items.filterReleasedItems(CurrentDateProvider.todayIsoDate())
+private suspend fun CatalogPage.withUnreleasedFilter(): CatalogPage {
+    val snapshot = HomeCatalogSettingsRepository.snapshot()
+    if (!snapshot.hideUnreleasedContent) return this
+    val filteredItems = com.nuvio.app.features.tmdb.TmdbRegionalReleaseChecker.filterReleasedItems(
+        items = items,
+        countryCode = snapshot.hideUnreleasedCountry,
+        releaseType = snapshot.hideUnreleasedReleaseType,
+        todayIsoDate = CurrentDateProvider.todayIsoDate(),
+    )
     return if (filteredItems.size == items.size) this else copy(items = filteredItems)
 }
 

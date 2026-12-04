@@ -1196,6 +1196,15 @@ object TmdbMetadataService {
         merged
     }
 
+    internal suspend fun fetchMovieReleaseDatesRaw(movieId: Int): List<TmdbMovieReleaseDateCountry>? =
+        fetch<TmdbMovieReleaseDatesResponse>(endpoint = "movie/$movieId/release_dates")?.results
+
+    internal suspend fun fetchTvWatchProviderCountries(tvId: Int): Set<String>? =
+        fetch<TmdbTvWatchProvidersResponse>(endpoint = "tv/$tvId/watch/providers")?.results?.keys
+
+    internal suspend fun fetchTvTranslationsRaw(tvId: Int): List<TmdbTvTranslation>? =
+        fetch<TmdbTvTranslationsResponse>(endpoint = "tv/$tvId/translations")?.translations
+
     private suspend inline fun <reified T> fetch(
         endpoint: String,
         query: Map<String, String> = emptyMap(),
@@ -2012,19 +2021,50 @@ private data class TmdbCrewMember(
 )
 
 @Serializable
-private data class TmdbMovieReleaseDatesResponse(
+internal data class TmdbMovieReleaseDatesResponse(
     val results: List<TmdbMovieReleaseDateCountry> = emptyList(),
 )
 
 @Serializable
-private data class TmdbMovieReleaseDateCountry(
+internal data class TmdbMovieReleaseDateCountry(
     @SerialName("iso_3166_1") val iso31661: String? = null,
     @SerialName("release_dates") val releaseDates: List<TmdbReleaseDate> = emptyList(),
 )
 
 @Serializable
-private data class TmdbReleaseDate(
+internal data class TmdbReleaseDate(
     val certification: String? = null,
+    @SerialName("release_date") val releaseDate: String? = null,
+    val type: Int? = null,
+)
+
+@Serializable
+internal data class TmdbTvWatchProvidersResponse(
+    val results: Map<String, TmdbTvWatchProviderCountry> = emptyMap(),
+)
+
+@Serializable
+internal data class TmdbTvWatchProviderCountry(
+    val link: String? = null,
+)
+
+@Serializable
+internal data class TmdbTvTranslationsResponse(
+    val translations: List<TmdbTvTranslation> = emptyList(),
+)
+
+@Serializable
+internal data class TmdbTvTranslation(
+    @SerialName("iso_3166_1") val iso31661: String? = null,
+    @SerialName("iso_639_1") val iso6391: String? = null,
+    val data: TmdbTvTranslationData? = null,
+)
+
+@Serializable
+internal data class TmdbTvTranslationData(
+    val title: String? = null,
+    val name: String? = null,
+    val overview: String? = null,
 )
 
 @Serializable
