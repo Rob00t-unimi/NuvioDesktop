@@ -469,6 +469,7 @@ actual object PluginRepository {
                             contentLanguage = info.contentLanguage ?: emptyList(),
                             formats = info.formats ?: info.supportedFormats,
                             code = code,
+                            streamPresentation = info.streamPresentation?.toSanitized(),
                         )
                     }.getOrNull()
                 }

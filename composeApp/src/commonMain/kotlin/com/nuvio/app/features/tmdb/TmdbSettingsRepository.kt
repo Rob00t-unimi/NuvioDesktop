@@ -60,6 +60,8 @@ object TmdbSettingsRepository {
         publish()
         TmdbSettingsStorage.saveApiKey(normalized)
         invalidateMetadata()
+        TmdbRegionalReleaseChecker.clearCache()
+        com.nuvio.app.features.home.HomeRepository.applyCurrentSettings()
     }
 
     fun setLanguage(value: String) {

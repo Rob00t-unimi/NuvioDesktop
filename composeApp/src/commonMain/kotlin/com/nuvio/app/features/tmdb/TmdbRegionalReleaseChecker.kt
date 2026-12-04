@@ -30,6 +30,15 @@ internal object TmdbRegionalReleaseChecker {
         return if (cleaned.length == 2 && cleaned.all { it in 'A'..'Z' }) cleaned else ""
     }
 
+    fun clearCache() {
+        scope.launch {
+            cacheMutex.withLock {
+                cache.clear()
+                inFlightKeys.clear()
+            }
+        }
+    }
+
     suspend fun filterReleasedItems(
         items: List<MetaPreview>,
         countryCode: String,
@@ -137,10 +146,7 @@ internal object TmdbRegionalReleaseChecker {
         val quickKey = quickCacheKey(item, normalizedCountry, releaseType, todayIsoDate)
         cacheMutex.withLock { cache[quickKey] }?.let { return it }
 
-        val tmdbId = resolveNumericTmdbId(item, mediaTypeKey) ?: run {
-            cacheMutex.withLock { cache[quickKey] = false }
-            return false
-        }
+        val tmdbId = resolveNumericTmdbId(item, mediaTypeKey) ?: return false
         val tmdbCacheKey = "$tmdbId|$mediaTypeKey|$normalizedCountry|${releaseType.name}|$todayIsoDate"
         cacheMutex.withLock { cache[tmdbCacheKey] }?.let { cached ->
             cacheMutex.withLock { cache[quickKey] = cached }
@@ -154,8 +160,8 @@ internal object TmdbRegionalReleaseChecker {
                 } else {
                     checkMovieRegionalRelease(tmdbId, normalizedCountry, releaseType, todayIsoDate)
                 }
-            }.getOrDefault(false)
-        }
+            }.getOrNull()
+        } ?: return false
         cacheMutex.withLock {
             cache[tmdbCacheKey] = result
             cache[quickKey] = result

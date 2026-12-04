@@ -284,7 +284,7 @@ internal object PluginRuntime {
                         (item["badges"] as? JsonArray)?.mapNotNull { badgeEl ->
                             (badgeEl as? JsonObject)?.let { bObj ->
                                 mapOf(
-                                    "label" to bObj.stringOrNull("label"),
+                                    "label" to (bObj.stringOrNull("label") ?: bObj.stringOrNull("text")),
                                     "color" to bObj.stringOrNull("color"),
                                     "icon" to bObj.stringOrNull("icon"),
                                 )
