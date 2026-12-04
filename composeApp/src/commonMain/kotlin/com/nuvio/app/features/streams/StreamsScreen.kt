@@ -524,28 +524,10 @@ private fun MobileStreamsLayout(
                     onFilterSelected = { addonId -> StreamsRepository.selectFilter(addonId) },
                     onRefresh = onRefresh,
                 )
-                if (uiState.availablePluginSections.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        androidx.compose.material3.FilterChip(
-                            selected = uiState.selectedSectionFilter == null,
-                            onClick = { StreamsRepository.selectSectionFilter(null) },
-                            label = { Text(stringResource(Res.string.collections_tab_all)) },
-                        )
-                        uiState.availablePluginSections.forEach { section ->
-                            androidx.compose.material3.FilterChip(
-                                selected = uiState.selectedSectionFilter == section.id,
-                                onClick = { StreamsRepository.selectSectionFilter(section.id) },
-                                label = { Text(section.title, maxLines = 1) },
-                            )
-                        }
-                    }
-                }
+                PluginSectionTabsRow(
+                    uiState = uiState,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
                 StreamList(
                     uiState = uiState,
                     debridEnabled = debridEnabled,
@@ -930,24 +912,87 @@ internal fun StreamList(
     }
 }
 
+@Composable
+internal fun PluginSectionTabsRow(
+    uiState: StreamsUiState,
+    modifier: Modifier = Modifier,
+) {
+    val sections = uiState.availablePluginSections
+    if (sections.isEmpty()) return
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.FilterChip(
+            selected = uiState.selectedSectionFilter == null,
+            onClick = { StreamsRepository.selectSectionFilter(null) },
+            label = { Text(stringResource(Res.string.collections_tab_all), maxLines = 1) },
+        )
+        sections.forEach { section ->
+            val accent = section.accentColor
+                ?.removePrefix("#")
+                ?.toLongOrNull(16)
+                ?.let { Color(if (section.accentColor.length == 7) (0xFF000000L or it) else it) }
+            androidx.compose.material3.FilterChip(
+                selected = uiState.selectedSectionFilter == section.id,
+                onClick = { StreamsRepository.selectSectionFilter(section.id) },
+                leadingIcon = if (accent != null) {
+                    {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .background(accent, RoundedCornerShape(50)),
+                        )
+                    }
+                } else {
+                    null
+                },
+                label = { Text(section.title, maxLines = 1) },
+            )
+        }
+    }
+}
+
 private fun buildStreamSectionRenderModels(groups: List<AddonStreamGroup>): List<StreamSectionRenderModel> =
     groups
         .withDuplicateSafeLazyKeys { group -> streamSectionRenderKey(group) }
         .map { keyedGroup ->
             val group = keyedGroup.value
             val sectionKey = keyedGroup.lazyKey.toString()
-            val streamsBySource = group.streams.groupBy(::streamSourceName)
-            val sortedSources = streamsBySource.keys.sortedBy { it.lowercase() }
+            val declaredSections = group.streams
+                .mapNotNull { it.pluginPresentation }
+                .flatMap { it.sections }
+                .distinctBy { it.id }
+            val hasPluginSections = declaredSections.isNotEmpty() && group.streams.any { it.pluginSectionId != null }
+
+            val orderedBuckets: List<Pair<String, List<StreamItem>>> = if (hasPluginSections) {
+                val sectionTitlesById = declaredSections.associate { it.id to it.title }
+                val groupedBySec = group.streams.groupBy { it.pluginSectionId }
+                val fromDeclared = declaredSections.mapNotNull { sec ->
+                    val list = groupedBySec[sec.id].orEmpty()
+                    if (list.isEmpty()) null else sec.title to list
+                }
+                val remainder = groupedBySec[null].orEmpty() +
+                    groupedBySec.filterKeys { it != null && it !in sectionTitlesById }.values.flatten()
+                if (remainder.isNotEmpty()) fromDeclared + (group.addonName to remainder) else fromDeclared
+            } else {
+                val streamsBySource = group.streams.groupBy(::streamSourceName)
+                streamsBySource.keys.sortedBy { it.lowercase() }.map { sourceName ->
+                    sourceName to streamsBySource[sourceName].orEmpty()
+                }
+            }
 
             StreamSectionRenderModel(
                 sectionKey = sectionKey,
                 group = group,
-                sources = sortedSources.map { sourceName ->
+                sources = orderedBuckets.map { (sourceName, bucketStreams) ->
                     StreamSourceRenderModel(
                         sourceKey = streamSourceRenderKey(sectionKey = sectionKey, sourceName = sourceName),
                         sourceName = sourceName,
-                        streams = streamsBySource[sourceName]
-                            .orEmpty()
+                        streams = bucketStreams
                             .withDuplicateSafeLazyKeys { stream ->
                                 streamCardRenderKey(
                                     sectionKey = sectionKey,
@@ -963,7 +1008,7 @@ private fun buildStreamSectionRenderModels(groups: List<AddonStreamGroup>): List
                             },
                     )
                 },
-                showSourceHeaders = sortedSources.size > 1,
+                showSourceHeaders = hasPluginSections || orderedBuckets.size > 1,
             )
         }
 

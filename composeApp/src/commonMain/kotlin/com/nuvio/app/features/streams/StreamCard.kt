@@ -95,11 +95,24 @@ internal fun StreamCard(
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
     val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() ||
         (showFileSizeBadges && stream.behaviorHints.videoSize != null)
+    val pluginAccentColor = remember(
+        stream.pluginPresentation,
+        stream.pluginSectionId,
+        stream.pluginBadges,
+    ) {
+        val sectionColor = stream.pluginPresentation?.sections
+            ?.firstOrNull { it.id == stream.pluginSectionId }
+            ?.accentColor
+        parseSanitizedPluginHexColor(sectionColor)
+            ?: stream.pluginBadges.firstNotNullOfOrNull { parseSanitizedPluginHexColor(it.color) }
+            ?: parseSanitizedPluginHexColor(stream.pluginPresentation?.accentColor)
+    }
+    val isCompactCard = stream.pluginPresentation?.cardStyle == com.nuvio.app.features.plugins.PluginStreamCardStyle.COMPACT
     var cardPositionInRoot by remember { mutableStateOf(Offset.Zero) }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 68.dp)
+            .heightIn(min = if (isCompactCard) 54.dp else 68.dp)
             .shadow(
                 elevation = 2.dp,
                 shape = cardShape,
@@ -108,21 +121,25 @@ internal fun StreamCard(
             )
             .clip(cardShape)
             .background(
-                if (isCurrent) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                } else {
-                    Color.White.copy(alpha = 0.05f)
+                when {
+                    isCurrent -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    pluginAccentColor != null -> pluginAccentColor.copy(alpha = 0.08f)
+                    else -> Color.White.copy(alpha = 0.05f)
                 },
             )
             .then(
-                if (isCurrent || outlined) {
-                    Modifier.border(
+                when {
+                    isCurrent || outlined -> Modifier.border(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.52f),
                         shape = cardShape,
                     )
-                } else {
-                    Modifier
+                    pluginAccentColor != null -> Modifier.border(
+                        width = 1.dp,
+                        color = pluginAccentColor.copy(alpha = 0.42f),
+                        shape = cardShape,
+                    )
+                    else -> Modifier
                 },
             )
             .nuvioFocusBorder(cardShape)

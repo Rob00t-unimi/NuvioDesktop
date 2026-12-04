@@ -279,6 +279,11 @@ internal fun TabletStreamsLayout(
                         onRefresh = onRefresh,
                     )
 
+                    PluginSectionTabsRow(
+                        uiState = uiState,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+
                     ActiveScrapersStatusBlock(
                         groups = uiState.groups,
                         modifier = Modifier.padding(bottom = 4.dp),
@@ -456,6 +461,11 @@ private fun LegacyTabletStreamsLayout(
                                 selectedFilter = uiState.selectedFilter,
                                 onFilterSelected = { addonId -> StreamsRepository.selectFilter(addonId) },
                                 onRefresh = onRefresh,
+                            )
+
+                            PluginSectionTabsRow(
+                                uiState = uiState,
+                                modifier = Modifier.padding(bottom = 6.dp),
                             )
 
                             ActiveScrapersStatusBlock(
