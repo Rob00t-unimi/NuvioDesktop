@@ -65,6 +65,14 @@ internal data class SharedStream(
 
 internal val LocalSharedStream = staticCompositionLocalOf<SharedStream?> { null }
 
+private fun parseSanitizedPluginHexColor(raw: String?): Color? {
+    val hex = com.nuvio.app.features.plugins.PluginStreamPresentationSanitizer.sanitizeHexColor(raw) ?: return null
+    val rawDigits = hex.removePrefix("#")
+    val parsed = rawDigits.toLongOrNull(16) ?: return null
+    val argb = if (rawDigits.length == 6) (0xFF000000L or parsed) else parsed
+    return Color(argb)
+}
+
 @Composable
 internal fun StreamCard(
     stream: StreamItem,
@@ -196,6 +204,37 @@ internal fun StreamCard(
                     stream = stream,
                     showFileSizeBadges = showFileSizeBadges,
                 )
+            }
+            if (stream.pluginBadges.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(5.dp))
+                val accentColor = remember(stream.pluginPresentation?.accentColor) {
+                    parseSanitizedPluginHexColor(stream.pluginPresentation?.accentColor)
+                }
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    stream.pluginBadges.forEach { badge ->
+                        val bg = remember(badge.color, accentColor) {
+                            parseSanitizedPluginHexColor(badge.color) ?: accentColor
+                        } ?: MaterialTheme.colorScheme.primary
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(bg.copy(alpha = 0.22f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = badge.label,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
             }
         }
 

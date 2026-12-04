@@ -50,6 +50,9 @@ data class StreamItem(
      */
     val usenetSeason: Int? = null,
     val usenetEpisode: Int? = null,
+    val pluginSectionId: String? = null,
+    val pluginBadges: List<com.nuvio.app.features.plugins.PluginStreamBadge> = emptyList(),
+    val pluginPresentation: com.nuvio.app.features.plugins.PluginStreamPresentation? = null,
 ) {
     val streamLabel: String
         get() = name?.takeIf { it.isNotBlank() } ?: "Stream"
@@ -346,6 +349,7 @@ data class StreamsUiState(
     val groups: List<AddonStreamGroup> = emptyList(),
     val activeAddonIds: Set<String> = emptySet(),
     val selectedFilter: String? = null,
+    val selectedSectionFilter: String? = null,
     val isAnyLoading: Boolean = false,
     val emptyStateReason: StreamsEmptyStateReason? = null,
     val autoPlayStream: StreamItem? = null,
@@ -358,8 +362,24 @@ data class StreamsUiState(
         get() = if (selectedFilter == null) groups
                 else groups.filter { it.addonId == selectedFilter }
 
+    val availablePluginSections: List<com.nuvio.app.features.plugins.PluginStreamSection>
+        get() {
+            val seen = HashSet<String>()
+            return filteredGroups.asSequence()
+                .flatMap { it.streams.asSequence() }
+                .mapNotNull { it.pluginPresentation }
+                .flatMap { it.sections.asSequence() }
+                .filter { seen.add(it.id) }
+                .take(com.nuvio.app.features.plugins.PluginStreamPresentationSanitizer.MAX_SECTIONS)
+                .toList()
+        }
+
     val allStreams: List<StreamItem>
-        get() = filteredGroups.flatMap { it.streams }
+        get() {
+            val base = filteredGroups.flatMap { it.streams }
+            val sec = selectedSectionFilter ?: return base
+            return base.filter { it.pluginSectionId == sec }
+        }
 
     val hasAnyStreams: Boolean
         get() = groups.any { it.streams.isNotEmpty() }

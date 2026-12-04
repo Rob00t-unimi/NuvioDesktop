@@ -550,7 +550,11 @@ object StreamsRepository {
     }
 
     fun selectFilter(addonId: String?) {
-        _uiState.update { it.copy(selectedFilter = addonId) }
+        _uiState.update { it.copy(selectedFilter = addonId, selectedSectionFilter = null) }
+    }
+
+    fun selectSectionFilter(sectionId: String?) {
+        _uiState.update { it.copy(selectedSectionFilter = sectionId) }
     }
 
     fun consumeAutoPlay() {

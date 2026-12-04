@@ -7,7 +7,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.rememberScrollState
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -522,6 +524,28 @@ private fun MobileStreamsLayout(
                     onFilterSelected = { addonId -> StreamsRepository.selectFilter(addonId) },
                     onRefresh = onRefresh,
                 )
+                if (uiState.availablePluginSections.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        androidx.compose.material3.FilterChip(
+                            selected = uiState.selectedSectionFilter == null,
+                            onClick = { StreamsRepository.selectSectionFilter(null) },
+                            label = { Text(stringResource(Res.string.collections_tab_all)) },
+                        )
+                        uiState.availablePluginSections.forEach { section ->
+                            androidx.compose.material3.FilterChip(
+                                selected = uiState.selectedSectionFilter == section.id,
+                                onClick = { StreamsRepository.selectSectionFilter(section.id) },
+                                label = { Text(section.title, maxLines = 1) },
+                            )
+                        }
+                    }
+                }
                 StreamList(
                     uiState = uiState,
                     debridEnabled = debridEnabled,
