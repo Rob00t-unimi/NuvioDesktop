@@ -566,7 +566,7 @@ actual object PluginRepository {
                 profileId = snapshot.profileId,
                 scraperId = scraper.id,
                 code = scraper.code,
-                overwrite = false,
+                overwrite = true,
             )
             cached = scraperCached && cached
         }

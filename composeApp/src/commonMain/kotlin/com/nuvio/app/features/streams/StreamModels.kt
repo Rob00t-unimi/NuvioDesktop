@@ -362,6 +362,23 @@ data class StreamsUiState(
         get() = if (selectedFilter == null) groups
                 else groups.filter { it.addonId == selectedFilter }
 
+    val sectionFilteredGroups: List<AddonStreamGroup>
+        get() {
+            val sec = selectedSectionFilter
+            return filteredGroups.map { group ->
+                val filteredStreams = if (sec != null) {
+                    group.streams.filter { it.pluginSectionId == sec }
+                } else {
+                    group.streams.distinctBy { stream ->
+                        stream.url?.takeIf { it.isNotBlank() }
+                            ?: stream.infoHash?.takeIf { it.isNotBlank() }
+                            ?: "${stream.streamLabel}|${stream.streamSubtitle.orEmpty()}"
+                    }
+                }
+                if (filteredStreams.size == group.streams.size) group else group.copy(streams = filteredStreams)
+            }
+        }
+
     val availablePluginSections: List<com.nuvio.app.features.plugins.PluginStreamSection>
         get() {
             val seen = HashSet<String>()
