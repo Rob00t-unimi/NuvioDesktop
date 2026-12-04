@@ -134,18 +134,28 @@ internal fun PluginRuntimeResult.toStreamItem(
                 name = it.name,
                 headers = it.headers
             )
-        } ?: emptyList()
+        } ?: emptyList(),
+        pluginSectionId = sectionId,
+        pluginBadges = pluginBadges,
+        pluginPresentation = com.nuvio.app.features.plugins.PluginStreamPresentationSanitizer.merge(
+            scraper.streamPresentation,
+            presentation,
+        ),
     )
 }
 
-internal fun List<StreamItem>.sortedForGroupedDisplay(): List<StreamItem> =
-    sortedWith(
+internal fun List<StreamItem>.sortedForGroupedDisplay(): List<StreamItem> {
+    if (any { it.pluginPresentation?.sortMode == com.nuvio.app.features.plugins.PluginStreamSortMode.PRESERVE_PLUGIN_ORDER }) {
+        return this
+    }
+    return sortedWith(
         compareBy<StreamItem>(
             { it.sourceName.orEmpty().lowercase() },
             { it.streamLabel.lowercase() },
             { it.streamSubtitle.orEmpty().lowercase() },
         ),
     )
+}
 
 private fun String.fallbackRepositoryLabel(): String {
     val withoutQuery = substringBefore("?")

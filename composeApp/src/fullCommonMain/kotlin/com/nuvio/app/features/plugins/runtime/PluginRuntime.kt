@@ -196,7 +196,38 @@ internal object PluginRuntime {
 
     private fun parseJsonResults(rawJson: String): List<PluginRuntimeResult> {
         return runCatching {
-            val array = json.parseToJsonElement(rawJson) as? JsonArray ?: return emptyList()
+            val root = json.parseToJsonElement(rawJson)
+            val array: JsonArray
+            val dynamicPresentation: com.nuvio.app.features.plugins.PluginStreamPresentation?
+            when (root) {
+                is JsonArray -> {
+                    array = root
+                    dynamicPresentation = null
+                }
+                is JsonObject -> {
+                    array = root["streams"] as? JsonArray ?: return emptyList()
+                    val presObj = root["presentation"] as? JsonObject
+                    dynamicPresentation = presObj?.let { p ->
+                        val rawSections = (p["sections"] as? JsonArray) ?: (p["tabs"] as? JsonArray)
+                        val presMap = mapOf(
+                            "sortMode" to p.stringOrNull("sortMode"),
+                            "cardStyle" to p.stringOrNull("cardStyle"),
+                            "accentColor" to p.stringOrNull("accentColor"),
+                            "sections" to rawSections?.mapNotNull { secEl ->
+                                (secEl as? JsonObject)?.let { secObj ->
+                                    mapOf(
+                                        "id" to secObj.stringOrNull("id"),
+                                        "title" to secObj.stringOrNull("title"),
+                                        "accentColor" to secObj.stringOrNull("accentColor"),
+                                    )
+                                }
+                            },
+                        )
+                        com.nuvio.app.features.plugins.PluginStreamPresentationSanitizer.sanitizePresentation(presMap)
+                    }
+                }
+                else -> return emptyList()
+            }
             array.mapNotNull { element ->
                 val item = element as? JsonObject ?: return@mapNotNull null
                 val url = when (val urlValue = item["url"]) {
@@ -246,6 +277,21 @@ internal object PluginRuntime {
                     headers = headers,
                     subtitles = subtitles,
                     clearKeys = (item["behaviorHints"] as? JsonObject)?.get("clearKeys").toStreamClearKeys(),
+                    sectionId = com.nuvio.app.features.plugins.PluginStreamPresentationSanitizer.sanitizeId(
+                        item.stringOrNull("sectionId"),
+                    ),
+                    pluginBadges = com.nuvio.app.features.plugins.PluginStreamPresentationSanitizer.sanitizeBadges(
+                        (item["badges"] as? JsonArray)?.mapNotNull { badgeEl ->
+                            (badgeEl as? JsonObject)?.let { bObj ->
+                                mapOf(
+                                    "label" to bObj.stringOrNull("label"),
+                                    "color" to bObj.stringOrNull("color"),
+                                    "icon" to bObj.stringOrNull("icon"),
+                                )
+                            }
+                        },
+                    ),
+                    presentation = dynamicPresentation,
                 )
             }.filter { it.url.isNotBlank() }
         }.getOrElse { emptyList() }

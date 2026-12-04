@@ -38,6 +38,7 @@ data class PluginManifestScraper(
     @SerialName("supportedFormats") val supportedFormats: List<String>? = null,
     @SerialName("supportsExternalPlayer") val supportsExternalPlayer: Boolean? = null,
     val limited: Boolean? = null,
+    @SerialName("streamPresentation") val streamPresentation: PluginStreamPresentationRaw? = null,
 )
 
 data class PluginRepositoryItem(
@@ -66,6 +67,7 @@ data class PluginScraper(
     val contentLanguage: List<String> = emptyList(),
     val formats: List<String>? = null,
     val code: String,
+    val streamPresentation: PluginStreamPresentation? = null,
 ) {
     fun supportsType(type: String): Boolean {
         val normalizedType = normalizePluginType(type)
@@ -88,6 +90,9 @@ data class PluginRuntimeResult(
     val headers: Map<String, String>? = null,
     val subtitles: List<PluginSubtitleResult>? = null,
     val clearKeys: String? = null,
+    val sectionId: String? = null,
+    val pluginBadges: List<PluginStreamBadge> = emptyList(),
+    val presentation: PluginStreamPresentation? = null,
 )
 
 @Serializable
