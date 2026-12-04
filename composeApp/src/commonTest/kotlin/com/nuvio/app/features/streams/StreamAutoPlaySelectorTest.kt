@@ -12,6 +12,35 @@ import kotlin.test.assertTrue
 class StreamAutoPlaySelectorTest {
 
     @Test
+    fun `orderAddonStreams sorts plugin groups alphabetically`() {
+        fun group(name: String, id: String = "plugin:$name") = AddonStreamGroup(
+            addonId = id,
+            addonName = name,
+            streams = emptyList(),
+        )
+
+        val torrent = group("Torrent")
+        val http = group("HTTP")
+        val top = group("Top")
+        val addonA = group("AddonA", id = "addon:AddonA")
+
+        assertEquals(
+            listOf(http, top, torrent),
+            StreamAutoPlaySelector.orderAddonStreams(
+                groups = listOf(torrent, http, top),
+                installedOrder = emptyList(),
+            ),
+        )
+        assertEquals(
+            listOf(addonA, http, top, torrent),
+            StreamAutoPlaySelector.orderAddonStreams(
+                groups = listOf(torrent, addonA, top, http),
+                installedOrder = listOf("AddonA"),
+            ),
+        )
+    }
+
+    @Test
     fun `allowed addons can include built-in Usenet like an addon`() {
         val usenet = StreamItem(
             name = "1080p • Usenet • Indexer",
