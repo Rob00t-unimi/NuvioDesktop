@@ -63,6 +63,7 @@ import nuvio.composeapp.generated.resources.layout_hide_unreleased_country
 import nuvio.composeapp.generated.resources.layout_hide_unreleased_country_dialog_hint
 import nuvio.composeapp.generated.resources.layout_hide_unreleased_country_global
 import nuvio.composeapp.generated.resources.layout_hide_unreleased_country_sub
+import nuvio.composeapp.generated.resources.layout_hide_unreleased_requires_tmdb
 import nuvio.composeapp.generated.resources.layout_hide_unreleased_release_type
 import nuvio.composeapp.generated.resources.layout_hide_unreleased_release_type_all
 import nuvio.composeapp.generated.resources.layout_hide_unreleased_release_type_digital
@@ -151,22 +152,38 @@ internal fun LazyListScope.homescreenSettingsContent(
                 )
                 if (hideUnreleasedContent) {
                     val repoState by HomeCatalogSettingsRepository.uiState.collectAsState()
+                    val tmdbState by com.nuvio.app.features.tmdb.TmdbSettingsRepository.uiState.collectAsState()
+                    val hasTmdbApiKey = remember(tmdbState) {
+                        com.nuvio.app.features.tmdb.TmdbSettingsRepository.effectiveApiKey().isNotBlank()
+                    }
                     var showCountryDialog by remember { mutableStateOf(false) }
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.layout_hide_unreleased_country),
-                        description = stringResource(Res.string.layout_hide_unreleased_country_sub),
+                        description = if (hasTmdbApiKey) {
+                            stringResource(Res.string.layout_hide_unreleased_country_sub)
+                        } else {
+                            stringResource(Res.string.layout_hide_unreleased_requires_tmdb)
+                        },
                         isTablet = isTablet,
                         trailingContent = {
                             Text(
-                                text = repoState.hideUnreleasedCountry.ifBlank {
-                                    stringResource(Res.string.layout_hide_unreleased_country_global)
+                                text = if (!hasTmdbApiKey) {
+                                    "TMDB API Key mancante"
+                                } else {
+                                    repoState.hideUnreleasedCountry.ifBlank {
+                                        stringResource(Res.string.layout_hide_unreleased_country_global)
+                                    }
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.nuvio.colors.textSecondary,
+                                color = if (hasTmdbApiKey) {
+                                    MaterialTheme.nuvio.colors.textSecondary
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                },
                             )
                         },
-                        onClick = { showCountryDialog = true },
+                        onClick = { if (hasTmdbApiKey) showCountryDialog = true },
                     )
                     if (showCountryDialog) {
                         var draft by remember(repoState.hideUnreleasedCountry) {
@@ -216,7 +233,7 @@ internal fun LazyListScope.homescreenSettingsContent(
                             },
                         )
                     }
-                    if (repoState.hideUnreleasedCountry.isNotBlank()) {
+                    if (hasTmdbApiKey && repoState.hideUnreleasedCountry.isNotBlank()) {
                         val nextType = if (repoState.hideUnreleasedReleaseType == RegionalReleaseType.ALL) {
                             RegionalReleaseType.DIGITAL_OR_PHYSICAL
                         } else {

@@ -796,6 +796,7 @@
     <string name="layout_hide_unreleased_sub">Hide movies and shows that haven't been released yet.</string>
     <string name="layout_hide_unreleased_country">Release Country</string>
     <string name="layout_hide_unreleased_country_sub">Filter by regional release date (e.g. IT) via TMDB, or Global for worldwide date.</string>
+    <string name="layout_hide_unreleased_requires_tmdb">Requires a TMDB API key in Settings → Integrations → TMDB to filter by country.</string>
     <string name="layout_hide_unreleased_country_global">Global</string>
     <string name="layout_hide_unreleased_country_dialog_hint">2-letter ISO country code (e.g. IT, US, GB)</string>
     <string name="layout_hide_unreleased_release_type">Movie Release Type</string>
