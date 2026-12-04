@@ -130,6 +130,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
+    tabScope: HomeTabScope = HomeTabScope.HOME,
     topChromePadding: Dp? = null,
     animateCollectionGifs: Boolean = true,
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
@@ -160,12 +161,33 @@ fun HomeScreen(
     val addonSignals by AddonRepository.uiState.collectMappedAsState { state ->
         state.addons.enabledAddons().toHomeAddonSignals()
     }
-    val homeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
-    HomeHeroMetaLoadEffect(homeUiState.heroItems)
+    val rawHomeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
     val homeSettingsUiState by remember {
         HomeCatalogSettingsRepository.snapshot()
         HomeCatalogSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
+    val effectiveHeroEnabled = when (tabScope) {
+        HomeTabScope.HOME -> homeSettingsUiState.heroEnabled
+        HomeTabScope.MOVIES -> homeSettingsUiState.moviesHeroEnabled
+        HomeTabScope.SERIES -> homeSettingsUiState.seriesHeroEnabled
+    }
+    val scopedPrefs = remember(tabScope, homeSettingsUiState) {
+        when (tabScope) {
+            HomeTabScope.HOME -> ScopedHomePrefs()
+            HomeTabScope.MOVIES -> ScopedHomePrefs(
+                heroEnabled = homeSettingsUiState.moviesHeroEnabled,
+                disabledKeys = homeSettingsUiState.moviesDisabledCatalogKeys,
+            )
+            HomeTabScope.SERIES -> ScopedHomePrefs(
+                heroEnabled = homeSettingsUiState.seriesHeroEnabled,
+                disabledKeys = homeSettingsUiState.seriesDisabledCatalogKeys,
+            )
+        }
+    }
+    val homeUiState = remember(rawHomeUiState, tabScope, scopedPrefs) {
+        rawHomeUiState.forTabScope(tabScope, scopedPrefs)
+    }
+    HomeHeroMetaLoadEffect(homeUiState.heroItems)
     val homeListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val continueWatchingListState = rememberLazyListState()
     val upcomingListState = rememberLazyListState()
@@ -927,7 +949,7 @@ fun HomeScreen(
     }
     val hasRenderableHomeRows = homeUiState.sections.isNotEmpty() || hasRenderableCollectionRows
     val showHeroSlot = shouldShowHomeHeroSlot(
-        heroEnabled = homeSettingsUiState.heroEnabled,
+        heroEnabled = effectiveHeroEnabled,
         hasHeroItems = homeUiState.heroItems.isNotEmpty(),
         isResolvingHeroSources = isResolvingHeroSources,
         hasRenderableHomeRows = hasRenderableHomeRows,

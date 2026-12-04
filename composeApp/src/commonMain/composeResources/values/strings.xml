@@ -423,6 +423,8 @@
     <string name="compose_catalog_subtitle_trakt_library">Trakt Library</string>
     <string name="compose_catalog_subtitle_simkl_library">Simkl Watchlist</string>
     <string name="compose_nav_home">Home</string>
+    <string name="compose_nav_movies">Movies</string>
+    <string name="compose_nav_series">TV Shows</string>
     <string name="compose_nav_library">Library</string>
     <string name="compose_nav_profile">Profile</string>
     <string name="compose_nav_settings">Settings</string>
@@ -800,6 +802,11 @@
     <string name="layout_hide_unreleased_release_type_sub">Choose whether theatrical-only releases count as released.</string>
     <string name="layout_hide_unreleased_release_type_all">All releases (incl. Theatrical)</string>
     <string name="layout_hide_unreleased_release_type_digital">Digital / Streaming / Physical only</string>
+    <string name="layout_show_movies_tab">Show Movies Tab</string>
+    <string name="layout_show_movies_tab_sub">Add a dedicated Home-style Movies section to the navigation bar.</string>
+    <string name="layout_show_series_tab">Show TV Shows Tab</string>
+    <string name="layout_show_series_tab_sub">Add a dedicated Home-style TV Shows section to the navigation bar.</string>
+    <string name="layout_section_scope">Section to Configure</string>
     <string name="layout_catalog_type">Show Catalog Type</string>
     <string name="layout_catalog_type_sub">Show type suffix next to catalog name (Movie/Series).</string>
     <string name="settings_homescreen_summary">%1$d of %2$d catalogs visible • %3$d hero sources selected</string>

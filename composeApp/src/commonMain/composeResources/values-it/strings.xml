@@ -144,6 +144,8 @@
   <string name="compose_catalog_subtitle_library">Libreria</string>
   <string name="compose_catalog_subtitle_trakt_library">Libreria Trakt</string>
   <string name="compose_nav_home">Home</string>
+  <string name="compose_nav_movies">Film</string>
+  <string name="compose_nav_series">Serie TV</string>
   <string name="compose_nav_library">Libreria</string>
   <string name="compose_nav_profile">Profilo</string>
   <string name="compose_nav_search">Cerca</string>
@@ -1322,6 +1324,11 @@
   <string name="layout_hide_unreleased_release_type_sub">Scegli se considerare rilasciati anche i film usciti solo al cinema.</string>
   <string name="layout_hide_unreleased_release_type_all">Tutte le uscite (incluso Cinema)</string>
   <string name="layout_hide_unreleased_release_type_digital">Solo Digitale / Streaming / Fisico</string>
+  <string name="layout_show_movies_tab">Mostra sezione Film</string>
+  <string name="layout_show_movies_tab_sub">Aggiungi nella barra di navigazione una sezione stile Home dedicata ai Film.</string>
+  <string name="layout_show_series_tab">Mostra sezione Serie TV</string>
+  <string name="layout_show_series_tab_sub">Aggiungi nella barra di navigazione una sezione stile Home dedicata alle Serie TV.</string>
+  <string name="layout_section_scope">Sezione da personalizzare</string>
   <string name="settings_hide_secret">Nascondi valore</string>
   <string name="settings_show_secret">Mostra valore</string>
   <string name="settings_continue_watching_blur_next_up_description">Sfoca le miniature del prossimo episodio in Inizia a guardare per evitare spoiler.</string>
