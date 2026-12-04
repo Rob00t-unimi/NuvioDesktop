@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -45,11 +46,14 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsItem
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.home.HomeTabScope
 import com.nuvio.app.features.home.RegionalReleaseType
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.action_reset
+import nuvio.composeapp.generated.resources.compose_nav_movies
+import nuvio.composeapp.generated.resources.compose_nav_series
 import nuvio.composeapp.generated.resources.layout_hide_unreleased
 import nuvio.composeapp.generated.resources.layout_hide_unreleased_country
 import nuvio.composeapp.generated.resources.layout_hide_unreleased_country_dialog_hint
@@ -60,6 +64,11 @@ import nuvio.composeapp.generated.resources.layout_hide_unreleased_release_type_
 import nuvio.composeapp.generated.resources.layout_hide_unreleased_release_type_digital
 import nuvio.composeapp.generated.resources.layout_hide_unreleased_release_type_sub
 import nuvio.composeapp.generated.resources.layout_hide_unreleased_sub
+import nuvio.composeapp.generated.resources.layout_section_scope
+import nuvio.composeapp.generated.resources.layout_show_movies_tab
+import nuvio.composeapp.generated.resources.layout_show_movies_tab_sub
+import nuvio.composeapp.generated.resources.layout_show_series_tab
+import nuvio.composeapp.generated.resources.layout_show_series_tab_sub
 import nuvio.composeapp.generated.resources.layout_catalog_type
 import nuvio.composeapp.generated.resources.layout_catalog_type_sub
 import nuvio.composeapp.generated.resources.settings_homescreen_empty_message
@@ -228,6 +237,59 @@ internal fun LazyListScope.homescreenSettingsContent(
                             onClick = { HomeCatalogSettingsRepository.setHideUnreleasedReleaseType(nextType) },
                         )
                     }
+                }
+                val scopeUiState by HomeCatalogSettingsRepository.uiState.collectAsState()
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.layout_show_movies_tab),
+                    description = stringResource(Res.string.layout_show_movies_tab_sub),
+                    checked = scopeUiState.moviesTabEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = HomeCatalogSettingsRepository::setMoviesTabEnabled,
+                )
+                if (scopeUiState.moviesTabEnabled) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = "${stringResource(Res.string.compose_nav_movies)}: ${stringResource(Res.string.settings_homescreen_show_hero)}",
+                        description = stringResource(Res.string.settings_homescreen_show_hero_description),
+                        checked = scopeUiState.moviesHeroEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = { HomeCatalogSettingsRepository.setScopedHeroEnabled(HomeTabScope.MOVIES, it) },
+                    )
+                    ScopedCatalogsDialogRow(
+                        title = "${stringResource(Res.string.compose_nav_movies)} — ${stringResource(Res.string.layout_section_scope)}",
+                        isTablet = isTablet,
+                        catalogItems = items.filter { !it.isCollection && it.key.contains(":movie:", ignoreCase = true) },
+                        disabledKeys = scopeUiState.moviesDisabledCatalogKeys,
+                        onToggle = { key -> HomeCatalogSettingsRepository.toggleScopedDisabledCatalogKey(HomeTabScope.MOVIES, key) },
+                    )
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.layout_show_series_tab),
+                    description = stringResource(Res.string.layout_show_series_tab_sub),
+                    checked = scopeUiState.seriesTabEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = HomeCatalogSettingsRepository::setSeriesTabEnabled,
+                )
+                if (scopeUiState.seriesTabEnabled) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = "${stringResource(Res.string.compose_nav_series)}: ${stringResource(Res.string.settings_homescreen_show_hero)}",
+                        description = stringResource(Res.string.settings_homescreen_show_hero_description),
+                        checked = scopeUiState.seriesHeroEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = { HomeCatalogSettingsRepository.setScopedHeroEnabled(HomeTabScope.SERIES, it) },
+                    )
+                    ScopedCatalogsDialogRow(
+                        title = "${stringResource(Res.string.compose_nav_series)} — ${stringResource(Res.string.layout_section_scope)}",
+                        isTablet = isTablet,
+                        catalogItems = items.filter {
+                            !it.isCollection && (it.key.contains(":series:", ignoreCase = true) || it.key.contains(":tv:", ignoreCase = true))
+                        },
+                        disabledKeys = scopeUiState.seriesDisabledCatalogKeys,
+                        onToggle = { key -> HomeCatalogSettingsRepository.toggleScopedDisabledCatalogKey(HomeTabScope.SERIES, key) },
+                    )
                 }
             }
         }
@@ -569,6 +631,90 @@ private fun HomescreenCollapsedAddonRow(
             text = pluralStringResource(Res.plurals.settings_homescreen_addon_catalog_count, catalogCount, catalogCount),
             style = MaterialTheme.typography.bodyMedium,
             color = tokens.colors.textMuted,
+        )
+    }
+}
+
+@Composable
+private fun ScopedCatalogsDialogRow(
+    title: String,
+    isTablet: Boolean,
+    catalogItems: List<HomeCatalogSettingsItem>,
+    disabledKeys: Set<String>,
+    onToggle: (String) -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    var showDialog by rememberSaveable(title) { mutableStateOf(false) }
+    val enabledCount = catalogItems.count { it.key !in disabledKeys }
+    val countSummary = "$enabledCount / ${catalogItems.size}"
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { showDialog = true }
+            .padding(
+                horizontal = if (isTablet) 20.dp else 16.dp,
+                vertical = if (isTablet) 16.dp else 14.dp,
+            ),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = tokens.colors.textPrimary,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                text = countSummary,
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.colors.textMuted,
+            )
+        }
+        Text(
+            text = "›",
+            style = MaterialTheme.typography.titleLarge,
+            color = tokens.colors.textMuted,
+        )
+    }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text(text = title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    catalogItems.take(20).forEach { item ->
+                        val isChecked = item.key !in disabledKeys
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onToggle(item.key) }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Checkbox(
+                                checked = isChecked,
+                                onCheckedChange = { onToggle(item.key) },
+                            )
+                            Text(
+                                text = item.displayTitle.ifBlank { item.defaultTitle },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = tokens.colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text(text = "OK")
+                }
+            },
         )
     }
 }

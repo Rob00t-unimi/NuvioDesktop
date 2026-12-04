@@ -49,6 +49,12 @@ data class HomeCatalogSettingsUiState(
     val hideUnreleasedContent: Boolean = false,
     val hideUnreleasedCountry: String = "",
     val hideUnreleasedReleaseType: RegionalReleaseType = RegionalReleaseType.ALL,
+    val moviesTabEnabled: Boolean = false,
+    val seriesTabEnabled: Boolean = false,
+    val moviesHeroEnabled: Boolean = true,
+    val seriesHeroEnabled: Boolean = true,
+    val moviesDisabledCatalogKeys: Set<String> = emptySet(),
+    val seriesDisabledCatalogKeys: Set<String> = emptySet(),
     val followAddonsOrder: Boolean = false,
     val items: List<HomeCatalogSettingsItem> = emptyList(),
 ) {
@@ -106,6 +112,12 @@ private data class StoredHomeCatalogSettingsPayload(
     val hideUnreleasedContent: Boolean = false,
     val hideUnreleasedCountry: String = "",
     val hideUnreleasedReleaseType: String = RegionalReleaseType.ALL.name,
+    val moviesTabEnabled: Boolean = false,
+    val seriesTabEnabled: Boolean = false,
+    val moviesHeroEnabled: Boolean = true,
+    val seriesHeroEnabled: Boolean = true,
+    val moviesDisabledCatalogKeys: Set<String> = emptySet(),
+    val seriesDisabledCatalogKeys: Set<String> = emptySet(),
     val followAddonsOrder: Boolean = false,
     val items: List<StoredHomeCatalogPreference> = emptyList(),
 )
@@ -146,6 +158,12 @@ object HomeCatalogSettingsRepository {
     private var hideUnreleasedContent = false
     private var hideUnreleasedCountry = ""
     private var hideUnreleasedReleaseType = RegionalReleaseType.ALL
+    private var moviesTabEnabled = false
+    private var seriesTabEnabled = false
+    private var moviesHeroEnabled = true
+    private var seriesHeroEnabled = true
+    private var moviesDisabledCatalogKeys: Set<String> = emptySet()
+    private var seriesDisabledCatalogKeys: Set<String> = emptySet()
     private var followAddonsOrder = false
 
     fun onProfileChanged() {
@@ -156,6 +174,12 @@ object HomeCatalogSettingsRepository {
         hideUnreleasedContent = false
         hideUnreleasedCountry = ""
         hideUnreleasedReleaseType = RegionalReleaseType.ALL
+        moviesTabEnabled = false
+        seriesTabEnabled = false
+        moviesHeroEnabled = true
+        seriesHeroEnabled = true
+        moviesDisabledCatalogKeys = emptySet()
+        seriesDisabledCatalogKeys = emptySet()
         followAddonsOrder = false
         definitions = emptyList()
         collectionDefinitions = emptyList()
@@ -178,6 +202,12 @@ object HomeCatalogSettingsRepository {
         hideUnreleasedContent = false
         hideUnreleasedCountry = ""
         hideUnreleasedReleaseType = RegionalReleaseType.ALL
+        moviesTabEnabled = false
+        seriesTabEnabled = false
+        moviesHeroEnabled = true
+        seriesHeroEnabled = true
+        moviesDisabledCatalogKeys = emptySet()
+        seriesDisabledCatalogKeys = emptySet()
         followAddonsOrder = false
         snapshotRef.value = emptySnapshot
         lastPersistedPayload = null
@@ -301,6 +331,64 @@ object HomeCatalogSettingsRepository {
         HomeCatalogSettingsSyncService.triggerPush()
     }
 
+    fun setMoviesTabEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (moviesTabEnabled == enabled) return
+        moviesTabEnabled = enabled
+        publish()
+        persist()
+    }
+
+    fun setSeriesTabEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (seriesTabEnabled == enabled) return
+        seriesTabEnabled = enabled
+        publish()
+        persist()
+    }
+
+    fun setScopedHeroEnabled(scope: HomeTabScope, enabled: Boolean) {
+        ensureLoaded()
+        when (scope) {
+            HomeTabScope.HOME -> setHeroEnabled(enabled)
+            HomeTabScope.MOVIES -> if (moviesHeroEnabled != enabled) {
+                moviesHeroEnabled = enabled
+                publish()
+                persist()
+            }
+            HomeTabScope.SERIES -> if (seriesHeroEnabled != enabled) {
+                seriesHeroEnabled = enabled
+                publish()
+                persist()
+            }
+        }
+    }
+
+    fun toggleScopedDisabledCatalogKey(scope: HomeTabScope, key: String) {
+        ensureLoaded()
+        when (scope) {
+            HomeTabScope.HOME -> setEnabled(key, preferences[key]?.enabled != true)
+            HomeTabScope.MOVIES -> {
+                moviesDisabledCatalogKeys = if (key in moviesDisabledCatalogKeys) {
+                    moviesDisabledCatalogKeys - key
+                } else {
+                    moviesDisabledCatalogKeys + key
+                }
+                publish()
+                persist()
+            }
+            HomeTabScope.SERIES -> {
+                seriesDisabledCatalogKeys = if (key in seriesDisabledCatalogKeys) {
+                    seriesDisabledCatalogKeys - key
+                } else {
+                    seriesDisabledCatalogKeys + key
+                }
+                publish()
+                persist()
+            }
+        }
+    }
+
     fun setFollowAddonsOrder(enabled: Boolean) {
         ensureLoaded()
         if (followAddonsOrder == enabled) return
@@ -341,6 +429,12 @@ object HomeCatalogSettingsRepository {
         hideUnreleasedContent = false
         hideUnreleasedCountry = ""
         hideUnreleasedReleaseType = RegionalReleaseType.ALL
+        moviesTabEnabled = false
+        seriesTabEnabled = false
+        moviesHeroEnabled = true
+        seriesHeroEnabled = true
+        moviesDisabledCatalogKeys = emptySet()
+        seriesDisabledCatalogKeys = emptySet()
         followAddonsOrder = false
         preferences = emptyMap()
         normalizePreferences()
@@ -418,6 +512,12 @@ object HomeCatalogSettingsRepository {
             hideUnreleasedContent = parsedPayload.hideUnreleasedContent
             hideUnreleasedCountry = TmdbRegionalReleaseChecker.normalizeCountryCode(parsedPayload.hideUnreleasedCountry)
             hideUnreleasedReleaseType = RegionalReleaseType.fromKey(parsedPayload.hideUnreleasedReleaseType)
+            moviesTabEnabled = parsedPayload.moviesTabEnabled
+            seriesTabEnabled = parsedPayload.seriesTabEnabled
+            moviesHeroEnabled = parsedPayload.moviesHeroEnabled
+            seriesHeroEnabled = parsedPayload.seriesHeroEnabled
+            moviesDisabledCatalogKeys = parsedPayload.moviesDisabledCatalogKeys
+            seriesDisabledCatalogKeys = parsedPayload.seriesDisabledCatalogKeys
             followAddonsOrder = parsedPayload.followAddonsOrder
             preferences = parsedPayload.items.associateBy { it.key }
             publish()
@@ -538,6 +638,12 @@ object HomeCatalogSettingsRepository {
             hideUnreleasedContent = hideUnreleasedContent,
             hideUnreleasedCountry = hideUnreleasedCountry,
             hideUnreleasedReleaseType = hideUnreleasedReleaseType,
+            moviesTabEnabled = moviesTabEnabled,
+            seriesTabEnabled = seriesTabEnabled,
+            moviesHeroEnabled = moviesHeroEnabled,
+            seriesHeroEnabled = seriesHeroEnabled,
+            moviesDisabledCatalogKeys = moviesDisabledCatalogKeys,
+            seriesDisabledCatalogKeys = seriesDisabledCatalogKeys,
             followAddonsOrder = followAddonsOrder,
             items = items,
         )
@@ -552,6 +658,12 @@ object HomeCatalogSettingsRepository {
                 hideUnreleasedContent = hideUnreleasedContent,
                 hideUnreleasedCountry = hideUnreleasedCountry,
                 hideUnreleasedReleaseType = hideUnreleasedReleaseType.name,
+                moviesTabEnabled = moviesTabEnabled,
+                seriesTabEnabled = seriesTabEnabled,
+                moviesHeroEnabled = moviesHeroEnabled,
+                seriesHeroEnabled = seriesHeroEnabled,
+                moviesDisabledCatalogKeys = moviesDisabledCatalogKeys,
+                seriesDisabledCatalogKeys = seriesDisabledCatalogKeys,
                 followAddonsOrder = followAddonsOrder,
                 items = preferences.values.sortedBy { it.order },
             ),

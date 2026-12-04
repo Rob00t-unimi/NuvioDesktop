@@ -105,9 +105,16 @@ import com.nuvio.app.navigation.NuvioNavigator
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import kotlinx.coroutines.flow.Flow
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.runtime.collectAsState
+import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.home.HomeTabScope
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_nav_home
 import nuvio.composeapp.generated.resources.compose_nav_library
+import nuvio.composeapp.generated.resources.compose_nav_movies
+import nuvio.composeapp.generated.resources.compose_nav_series
 import nuvio.composeapp.generated.resources.compose_nav_profile
 import nuvio.composeapp.generated.resources.compose_nav_search
 import nuvio.composeapp.generated.resources.compose_nav_settings
@@ -242,12 +249,20 @@ internal fun AppTabHost(
         // is an unplaced pane leaves focus on the container itself (no ring, no way out with arrows).
         val contentModifier = Modifier.fillMaxSize()
         when (tab) {
-            AppScreenTab.Home -> {
-                key(state.homeContentGeneration) {
+            AppScreenTab.Home,
+            AppScreenTab.Movies,
+            AppScreenTab.Series, -> {
+                val scope = when (tab) {
+                    AppScreenTab.Movies -> HomeTabScope.MOVIES
+                    AppScreenTab.Series -> HomeTabScope.SERIES
+                    else -> HomeTabScope.HOME
+                }
+                key(state.homeContentGeneration, tab) {
                     HomeScreen(
                         modifier = contentModifier,
+                        tabScope = scope,
                         topChromePadding = state.topChromePadding,
-                        animateCollectionGifs = state.tabsRouteActiveState.value && selectedTab == AppScreenTab.Home,
+                        animateCollectionGifs = state.tabsRouteActiveState.value && selectedTab == tab,
                         scrollToTopRequests = requests.homeScrollToTopRequests,
                         onCatalogClick = actions.onCatalogClick,
                         onPosterClick = actions.onPosterClick,
@@ -466,6 +481,8 @@ internal fun TabletFloatingTopBar(
         else -> MaterialTheme.typography.labelLarge
     }
 
+    val topBarHomeSettings by HomeCatalogSettingsRepository.uiState.collectAsState()
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -543,6 +560,56 @@ internal fun TabletFloatingTopBar(
                             )
                         },
                     )
+                    if (topBarHomeSettings.moviesTabEnabled) {
+                        TabletTopPillItem(
+                            label = stringResource(Res.string.compose_nav_movies),
+                            selected = selectedTab == AppScreenTab.Movies,
+                            focusId = "top_nav_movies",
+                            onClick = { onTabSelected(AppScreenTab.Movies) },
+                            labelFraction = labelFraction,
+                            pillHeight = pillHeight,
+                            expandedHorizontalPadding = expandedHorizontalPadding,
+                            collapsedHorizontalPadding = iconCollapsedPadding,
+                            textStyle = labelTextStyle,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Movie,
+                                    contentDescription = stringResource(Res.string.compose_nav_movies),
+                                    modifier = Modifier.size(navIconSize),
+                                    tint = if (selectedTab == AppScreenTab.Movies) {
+                                        tokens.colors.textPrimary
+                                    } else {
+                                        Color.White.copy(alpha = 0.70f)
+                                    },
+                                )
+                            },
+                        )
+                    }
+                    if (topBarHomeSettings.seriesTabEnabled) {
+                        TabletTopPillItem(
+                            label = stringResource(Res.string.compose_nav_series),
+                            selected = selectedTab == AppScreenTab.Series,
+                            focusId = "top_nav_series",
+                            onClick = { onTabSelected(AppScreenTab.Series) },
+                            labelFraction = labelFraction,
+                            pillHeight = pillHeight,
+                            expandedHorizontalPadding = expandedHorizontalPadding,
+                            collapsedHorizontalPadding = iconCollapsedPadding,
+                            textStyle = labelTextStyle,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Tv,
+                                    contentDescription = stringResource(Res.string.compose_nav_series),
+                                    modifier = Modifier.size(navIconSize),
+                                    tint = if (selectedTab == AppScreenTab.Series) {
+                                        tokens.colors.textPrimary
+                                    } else {
+                                        Color.White.copy(alpha = 0.70f)
+                                    },
+                                )
+                            },
+                        )
+                    }
                     TabletTopPillItem(
                         label = stringResource(Res.string.compose_nav_search),
                         selected = selectedTab == AppScreenTab.Search,
@@ -815,6 +882,7 @@ internal fun DesktopHoverSidebar(
                     .fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                val sidebarHomeSettings by HomeCatalogSettingsRepository.uiState.collectAsState()
                 DesktopSidebarItem(
                     id = "sidebar_home",
                     label = stringResource(Res.string.compose_nav_home),
@@ -828,6 +896,38 @@ internal fun DesktopHoverSidebar(
                         modifier = Modifier.size(DesktopSidebarIconSize),
                         tint = color,
                     )
+                }
+                if (sidebarHomeSettings.moviesTabEnabled) {
+                    DesktopSidebarItem(
+                        id = "sidebar_movies",
+                        label = stringResource(Res.string.compose_nav_movies),
+                        selected = selectedTab == AppScreenTab.Movies,
+                        expanded = sidebarExpanded,
+                        onClick = { selectTab(AppScreenTab.Movies) },
+                    ) { color ->
+                        Icon(
+                            imageVector = Icons.Filled.Movie,
+                            contentDescription = stringResource(Res.string.compose_nav_movies),
+                            modifier = Modifier.size(DesktopSidebarIconSize),
+                            tint = color,
+                        )
+                    }
+                }
+                if (sidebarHomeSettings.seriesTabEnabled) {
+                    DesktopSidebarItem(
+                        id = "sidebar_series",
+                        label = stringResource(Res.string.compose_nav_series),
+                        selected = selectedTab == AppScreenTab.Series,
+                        expanded = sidebarExpanded,
+                        onClick = { selectTab(AppScreenTab.Series) },
+                    ) { color ->
+                        Icon(
+                            imageVector = Icons.Filled.Tv,
+                            contentDescription = stringResource(Res.string.compose_nav_series),
+                            modifier = Modifier.size(DesktopSidebarIconSize),
+                            tint = color,
+                        )
+                    }
                 }
                 DesktopSidebarItem(
                     id = "sidebar_search",
