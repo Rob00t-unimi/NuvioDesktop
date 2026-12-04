@@ -182,21 +182,28 @@ fun LibraryScreen(
         if (!screenActive) listState.stopScroll()
     }
     val isRemoteSource = uiState.sourceMode != LibrarySourceMode.LOCAL
+    val visibleSections = remember(uiState.sections, uiState.sourceMode, displaySettings.hiddenTraktListKeys) {
+        if (uiState.sourceMode == LibrarySourceMode.TRAKT) {
+            uiState.sections.filter { it.type !in displaySettings.hiddenTraktListKeys }
+        } else {
+            uiState.sections
+        }
+    }
     val effectiveSortOption = effectiveLibrarySortOption(
         selected = displaySettings.sortOption,
         sourceMode = uiState.sourceMode,
     )
     val orderListKeys = if (sourceMode != LibraryViewMode.Saved) emptyList() else {
-        if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) uiState.sections.map { it.type }
-        else listOfNotNull(uiState.sections.firstOrNull { it.type == displaySettings.selectedSectionKey }?.type
-            ?: uiState.sections.firstOrNull()?.type)
+        if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) visibleSections.map { it.type }
+        else listOfNotNull(visibleSections.firstOrNull { it.type == displaySettings.selectedSectionKey }?.type
+            ?: visibleSections.firstOrNull()?.type)
     }
     val providerOrders = rememberLibraryProviderOrders(uiState.sourceMode, orderListKeys, effectiveSortOption)
     val visibleSortOption = if (providerOrders.failed) LibrarySortOption.DEFAULT else effectiveSortOption
-    val sortedSections = remember(uiState.sections, displaySettings, uiState.sourceMode, sourceMode, providerOrders) {
+    val sortedSections = remember(visibleSections, displaySettings, uiState.sourceMode, sourceMode, providerOrders) {
         if (sourceMode == LibraryViewMode.Saved && displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
             sortLibrarySections(
-                sections = uiState.sections,
+                sections = visibleSections,
                 selected = visibleSortOption,
                 sourceMode = uiState.sourceMode,
                 providerOrders = providerOrders.ranks,
@@ -206,7 +213,7 @@ fun LibraryScreen(
         }
     }
     val verticalProjection = remember(
-        uiState.sections,
+        visibleSections,
         uiState.sourceMode,
         libraryGenre,
         libraryYear,
@@ -219,7 +226,7 @@ fun LibraryScreen(
     ) {
         if (sourceMode == LibraryViewMode.Saved && displaySettings.layoutMode == LibraryLayoutMode.VERTICAL) {
             buildLibraryVerticalProjection(
-                sections = uiState.sections,
+                sections = visibleSections,
                 sourceMode = uiState.sourceMode,
                 selectedSectionKey = displaySettings.selectedSectionKey,
                 selectedType = displaySettings.selectedType,

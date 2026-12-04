@@ -41,6 +41,7 @@ internal fun LibraryListManagementButton() {
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+    val displaySettings by LibraryDisplaySettingsRepository.uiState.collectAsStateWithLifecycle()
     state?.let { dialog ->
         LibraryListManagementDialog(
             state = dialog,
@@ -57,6 +58,18 @@ internal fun LibraryListManagementButton() {
             onSubmit = { scope.launch { controller.submit() } },
             onBack = controller::open,
             onDismiss = controller::dismiss,
+            isTraktSource = provider.providerId == TrackingProviderId.TRAKT,
+            hiddenTraktListKeys = displaySettings.hiddenTraktListKeys,
+            onToggleTraktVisibility = LibraryDisplaySettingsRepository::toggleTraktListVisibility,
+            onImportTraktPublicList = { spec ->
+                LibraryDisplaySettingsRepository.addImportedTraktList(spec)
+                scope.launch { com.nuvio.app.features.trakt.TraktLibraryRepository.refreshNow() }
+            },
+            onRemoveImportedTraktList = { key ->
+                val spec = key.removePrefix(com.nuvio.app.features.trakt.TRAKT_IMPORTED_LIST_PREFIX)
+                LibraryDisplaySettingsRepository.removeImportedTraktList(spec)
+                scope.launch { com.nuvio.app.features.trakt.TraktLibraryRepository.refreshNow() }
+            },
         )
     }
 }

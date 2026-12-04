@@ -69,6 +69,7 @@ import nuvio.composeapp.generated.resources.layout_show_movies_tab
 import nuvio.composeapp.generated.resources.layout_show_movies_tab_sub
 import nuvio.composeapp.generated.resources.layout_show_series_tab
 import nuvio.composeapp.generated.resources.layout_show_series_tab_sub
+import nuvio.composeapp.generated.resources.layout_trakt_sections
 import nuvio.composeapp.generated.resources.layout_catalog_type
 import nuvio.composeapp.generated.resources.layout_catalog_type_sub
 import nuvio.composeapp.generated.resources.settings_homescreen_empty_message
@@ -263,6 +264,25 @@ internal fun LazyListScope.homescreenSettingsContent(
                         disabledKeys = scopeUiState.moviesDisabledCatalogKeys,
                         onToggle = { key -> HomeCatalogSettingsRepository.toggleScopedDisabledCatalogKey(HomeTabScope.MOVIES, key) },
                     )
+                    val traktState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsState()
+                    val movieTraktItems = traktState.listTabs
+                        .filter { it.key != com.nuvio.app.features.trakt.TRAKT_HISTORY_SERIES_KEY }
+                        .map { tab ->
+                            HomeCatalogSettingsItem(
+                                key = tab.key,
+                                defaultTitle = tab.title,
+                                addonName = "Trakt",
+                            )
+                        }
+                    if (movieTraktItems.isNotEmpty()) {
+                        ScopedCatalogsDialogRow(
+                            title = "${stringResource(Res.string.compose_nav_movies)} — ${stringResource(Res.string.layout_trakt_sections)}",
+                            isTablet = isTablet,
+                            catalogItems = movieTraktItems,
+                            disabledKeys = movieTraktItems.map { it.key }.filterNot { it in scopeUiState.moviesTraktSectionKeys }.toSet(),
+                            onToggle = { key -> HomeCatalogSettingsRepository.toggleScopedTraktSectionKey(HomeTabScope.MOVIES, key) },
+                        )
+                    }
                 }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
@@ -290,6 +310,25 @@ internal fun LazyListScope.homescreenSettingsContent(
                         disabledKeys = scopeUiState.seriesDisabledCatalogKeys,
                         onToggle = { key -> HomeCatalogSettingsRepository.toggleScopedDisabledCatalogKey(HomeTabScope.SERIES, key) },
                     )
+                    val traktSeriesState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsState()
+                    val seriesTraktItems = traktSeriesState.listTabs
+                        .filter { it.key != com.nuvio.app.features.trakt.TRAKT_HISTORY_MOVIES_KEY }
+                        .map { tab ->
+                            HomeCatalogSettingsItem(
+                                key = tab.key,
+                                defaultTitle = tab.title,
+                                addonName = "Trakt",
+                            )
+                        }
+                    if (seriesTraktItems.isNotEmpty()) {
+                        ScopedCatalogsDialogRow(
+                            title = "${stringResource(Res.string.compose_nav_series)} — ${stringResource(Res.string.layout_trakt_sections)}",
+                            isTablet = isTablet,
+                            catalogItems = seriesTraktItems,
+                            disabledKeys = seriesTraktItems.map { it.key }.filterNot { it in scopeUiState.seriesTraktSectionKeys }.toSet(),
+                            onToggle = { key -> HomeCatalogSettingsRepository.toggleScopedTraktSectionKey(HomeTabScope.SERIES, key) },
+                        )
+                    }
                 }
             }
         }
