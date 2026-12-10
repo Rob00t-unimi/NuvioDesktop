@@ -39,6 +39,7 @@ data class LibraryDisplaySettingsUiState(
     val importedTraktListSpecs: Set<String> = emptySet(),
     val traktListOrder: List<String> = emptyList(),
     val traktListCustomNames: Map<String, String> = emptyMap(),
+    val groupMoviesByCollection: Boolean = false,
 )
 
 object LibraryDisplaySettingsRepository {
@@ -136,6 +137,13 @@ object LibraryDisplaySettingsRepository {
         val updated = if (trimmed.isEmpty()) current - key else current + (key to trimmed)
         if (updated == current) return
         _uiState.value = _uiState.value.copy(traktListCustomNames = updated)
+        persist()
+    }
+
+    fun setGroupMoviesByCollection(enabled: Boolean) {
+        ensureLoaded()
+        if (_uiState.value.groupMoviesByCollection == enabled) return
+        _uiState.value = _uiState.value.copy(groupMoviesByCollection = enabled)
         persist()
     }
 
@@ -369,6 +377,7 @@ internal fun encodeLibraryDisplaySettings(state: LibraryDisplaySettingsUiState):
             importedTraktListSpecs = state.importedTraktListSpecs,
             traktListOrder = state.traktListOrder,
             traktListCustomNames = state.traktListCustomNames,
+            groupMoviesByCollection = state.groupMoviesByCollection,
         ),
     )
 
@@ -393,6 +402,7 @@ internal fun decodeLibraryDisplaySettings(payload: String?): LibraryDisplaySetti
         importedTraktListSpecs = stored?.importedTraktListSpecs.orEmpty(),
         traktListOrder = stored?.traktListOrder.orEmpty(),
         traktListCustomNames = stored?.traktListCustomNames.orEmpty(),
+        groupMoviesByCollection = stored?.groupMoviesByCollection ?: false,
     )
 }
 
@@ -436,6 +446,7 @@ private data class StoredLibraryDisplaySettings(
     @SerialName("imported_trakt_list_specs") val importedTraktListSpecs: Set<String> = emptySet(),
     @SerialName("trakt_list_order") val traktListOrder: List<String> = emptyList(),
     @SerialName("trakt_list_custom_names") val traktListCustomNames: Map<String, String> = emptyMap(),
+    @SerialName("group_movies_by_collection") val groupMoviesByCollection: Boolean = false,
 )
 
 private fun libraryProviderOrderComparator(ranks: Map<String, Int>): Comparator<LibraryItem> =

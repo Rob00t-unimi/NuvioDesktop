@@ -243,6 +243,11 @@ internal enum class SettingsPage(
         category = SettingsCategory.Look,
         parentPage = Layout,
     ),
+    LibraryScreen(
+        titleRes = Res.string.compose_nav_library,
+        category = SettingsCategory.Look,
+        parentPage = Layout,
+    ),
     MetaScreen(
         titleRes = Res.string.compose_settings_page_meta_screen,
         category = SettingsCategory.Look,
@@ -334,7 +339,8 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.UsenetStats -> Icons.Default.Dns
         SettingsPage.Homescreen,
         SettingsPage.MoviesScreen,
-        SettingsPage.SeriesScreen -> Icons.Default.Dashboard
+        SettingsPage.SeriesScreen,
+        SettingsPage.LibraryScreen -> Icons.Default.Dashboard
         SettingsPage.MetaScreen -> Icons.Default.Description
         SettingsPage.Integrations -> Icons.Default.Link
         SettingsPage.TmdbEnrichment -> Icons.Default.Link

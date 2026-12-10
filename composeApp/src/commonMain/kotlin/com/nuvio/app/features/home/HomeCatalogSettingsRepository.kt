@@ -55,8 +55,10 @@ data class HomeCatalogSettingsUiState(
     val seriesHeroEnabled: Boolean = true,
     val moviesDisabledCatalogKeys: Set<String> = emptySet(),
     val seriesDisabledCatalogKeys: Set<String> = emptySet(),
+    val homeCatalogOrder: List<String> = emptyList(),
     val moviesCatalogOrder: List<String> = emptyList(),
     val seriesCatalogOrder: List<String> = emptyList(),
+    val scopedCustomTitles: Map<String, String> = emptyMap(),
     val homeTraktSectionKeys: Set<String> = emptySet(),
     val moviesTraktSectionKeys: Set<String> = emptySet(),
     val seriesTraktSectionKeys: Set<String> = emptySet(),
@@ -123,8 +125,10 @@ private data class StoredHomeCatalogSettingsPayload(
     val seriesHeroEnabled: Boolean = true,
     val moviesDisabledCatalogKeys: Set<String> = emptySet(),
     val seriesDisabledCatalogKeys: Set<String> = emptySet(),
+    val homeCatalogOrder: List<String> = emptyList(),
     val moviesCatalogOrder: List<String> = emptyList(),
     val seriesCatalogOrder: List<String> = emptyList(),
+    val scopedCustomTitles: Map<String, String> = emptyMap(),
     val homeTraktSectionKeys: Set<String> = emptySet(),
     val moviesTraktSectionKeys: Set<String> = emptySet(),
     val seriesTraktSectionKeys: Set<String> = emptySet(),
@@ -174,8 +178,10 @@ object HomeCatalogSettingsRepository {
     private var seriesHeroEnabled = true
     private var moviesDisabledCatalogKeys: Set<String> = emptySet()
     private var seriesDisabledCatalogKeys: Set<String> = emptySet()
+    private var homeCatalogOrder: List<String> = emptyList()
     private var moviesCatalogOrder: List<String> = emptyList()
     private var seriesCatalogOrder: List<String> = emptyList()
+    private var scopedCustomTitles: Map<String, String> = emptyMap()
     private var homeTraktSectionKeys: Set<String> = emptySet()
     private var moviesTraktSectionKeys: Set<String> = emptySet()
     private var seriesTraktSectionKeys: Set<String> = emptySet()
@@ -195,8 +201,10 @@ object HomeCatalogSettingsRepository {
         seriesHeroEnabled = true
         moviesDisabledCatalogKeys = emptySet()
         seriesDisabledCatalogKeys = emptySet()
+        homeCatalogOrder = emptyList()
         moviesCatalogOrder = emptyList()
         seriesCatalogOrder = emptyList()
+        scopedCustomTitles = emptyMap()
         homeTraktSectionKeys = emptySet()
         moviesTraktSectionKeys = emptySet()
         seriesTraktSectionKeys = emptySet()
@@ -228,8 +236,13 @@ object HomeCatalogSettingsRepository {
         seriesHeroEnabled = true
         moviesDisabledCatalogKeys = emptySet()
         seriesDisabledCatalogKeys = emptySet()
+        homeCatalogOrder = emptyList()
         moviesCatalogOrder = emptyList()
         seriesCatalogOrder = emptyList()
+        scopedCustomTitles = emptyMap()
+        homeTraktSectionKeys = emptySet()
+        moviesTraktSectionKeys = emptySet()
+        seriesTraktSectionKeys = emptySet()
         followAddonsOrder = false
         snapshotRef.value = emptySnapshot
         lastPersistedPayload = null
@@ -446,8 +459,12 @@ object HomeCatalogSettingsRepository {
 
     fun moveScopedCatalogKey(scope: HomeTabScope, key: String, availableKeys: List<String>, delta: Int) {
         ensureLoaded()
-        if (scope == HomeTabScope.HOME || delta == 0) return
-        val currentOrder = if (scope == HomeTabScope.MOVIES) moviesCatalogOrder else seriesCatalogOrder
+        if (delta == 0) return
+        val currentOrder = when (scope) {
+            HomeTabScope.HOME -> homeCatalogOrder
+            HomeTabScope.MOVIES -> moviesCatalogOrder
+            HomeTabScope.SERIES -> seriesCatalogOrder
+        }
         val effectiveOrder = (currentOrder.filter { it in availableKeys } + availableKeys.filterNot { it in currentOrder })
             .toMutableList()
         val index = effectiveOrder.indexOf(key)
@@ -456,10 +473,20 @@ object HomeCatalogSettingsRepository {
         if (targetIndex !in effectiveOrder.indices) return
         effectiveOrder.add(targetIndex, effectiveOrder.removeAt(index))
         when (scope) {
-            HomeTabScope.HOME -> Unit
+            HomeTabScope.HOME -> homeCatalogOrder = effectiveOrder
             HomeTabScope.MOVIES -> moviesCatalogOrder = effectiveOrder
             HomeTabScope.SERIES -> seriesCatalogOrder = effectiveOrder
         }
+        publish()
+        persist()
+    }
+
+    fun setScopedCustomTitle(key: String, alias: String) {
+        ensureLoaded()
+        val trimmed = alias.trim()
+        val updated = if (trimmed.isEmpty()) scopedCustomTitles - key else scopedCustomTitles + (key to trimmed)
+        if (updated == scopedCustomTitles) return
+        scopedCustomTitles = updated
         publish()
         persist()
     }
@@ -510,8 +537,13 @@ object HomeCatalogSettingsRepository {
         seriesHeroEnabled = true
         moviesDisabledCatalogKeys = emptySet()
         seriesDisabledCatalogKeys = emptySet()
+        homeCatalogOrder = emptyList()
         moviesCatalogOrder = emptyList()
         seriesCatalogOrder = emptyList()
+        scopedCustomTitles = emptyMap()
+        homeTraktSectionKeys = emptySet()
+        moviesTraktSectionKeys = emptySet()
+        seriesTraktSectionKeys = emptySet()
         followAddonsOrder = false
         preferences = emptyMap()
         normalizePreferences()
@@ -595,8 +627,10 @@ object HomeCatalogSettingsRepository {
             seriesHeroEnabled = parsedPayload.seriesHeroEnabled
             moviesDisabledCatalogKeys = parsedPayload.moviesDisabledCatalogKeys
             seriesDisabledCatalogKeys = parsedPayload.seriesDisabledCatalogKeys
+            homeCatalogOrder = parsedPayload.homeCatalogOrder
             moviesCatalogOrder = parsedPayload.moviesCatalogOrder
             seriesCatalogOrder = parsedPayload.seriesCatalogOrder
+            scopedCustomTitles = parsedPayload.scopedCustomTitles
             homeTraktSectionKeys = parsedPayload.homeTraktSectionKeys
             moviesTraktSectionKeys = parsedPayload.moviesTraktSectionKeys
             seriesTraktSectionKeys = parsedPayload.seriesTraktSectionKeys
@@ -726,8 +760,10 @@ object HomeCatalogSettingsRepository {
             seriesHeroEnabled = seriesHeroEnabled,
             moviesDisabledCatalogKeys = moviesDisabledCatalogKeys,
             seriesDisabledCatalogKeys = seriesDisabledCatalogKeys,
+            homeCatalogOrder = homeCatalogOrder,
             moviesCatalogOrder = moviesCatalogOrder,
             seriesCatalogOrder = seriesCatalogOrder,
+            scopedCustomTitles = scopedCustomTitles,
             homeTraktSectionKeys = homeTraktSectionKeys,
             moviesTraktSectionKeys = moviesTraktSectionKeys,
             seriesTraktSectionKeys = seriesTraktSectionKeys,
@@ -751,8 +787,10 @@ object HomeCatalogSettingsRepository {
                 seriesHeroEnabled = seriesHeroEnabled,
                 moviesDisabledCatalogKeys = moviesDisabledCatalogKeys,
                 seriesDisabledCatalogKeys = seriesDisabledCatalogKeys,
+                homeCatalogOrder = homeCatalogOrder,
                 moviesCatalogOrder = moviesCatalogOrder,
                 seriesCatalogOrder = seriesCatalogOrder,
+                scopedCustomTitles = scopedCustomTitles,
                 homeTraktSectionKeys = homeTraktSectionKeys,
                 moviesTraktSectionKeys = moviesTraktSectionKeys,
                 seriesTraktSectionKeys = seriesTraktSectionKeys,

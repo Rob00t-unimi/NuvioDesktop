@@ -45,6 +45,7 @@ import nuvio.composeapp.generated.resources.settings_appearance_top_bar_style_sh
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.collections_header
 import nuvio.composeapp.generated.resources.compose_settings_page_continue_watching
+import nuvio.composeapp.generated.resources.compose_nav_library
 import nuvio.composeapp.generated.resources.compose_nav_movies
 import nuvio.composeapp.generated.resources.compose_nav_series
 import nuvio.composeapp.generated.resources.compose_settings_page_homescreen
@@ -76,6 +77,7 @@ internal fun LazyListScope.layoutSettingsContent(
     onHomescreenClick: () -> Unit,
     onMoviesScreenClick: () -> Unit,
     onSeriesScreenClick: () -> Unit,
+    onLibraryScreenClick: () -> Unit,
     onMetaScreenClick: () -> Unit,
     onStreamsClick: () -> Unit,
     onCollectionsClick: () -> Unit,
@@ -108,6 +110,13 @@ internal fun LazyListScope.layoutSettingsContent(
                     description = stringResource(Res.string.layout_show_series_tab_sub),
                     isTablet = isTablet,
                     onClick = onSeriesScreenClick,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.compose_nav_library),
+                    description = "Liste Trakt, ordine, alias e cofanetti / saghe",
+                    isTablet = isTablet,
+                    onClick = onLibraryScreenClick,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(

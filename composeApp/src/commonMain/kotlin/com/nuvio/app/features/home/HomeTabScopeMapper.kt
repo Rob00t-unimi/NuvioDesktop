@@ -5,6 +5,7 @@ data class ScopedHomePrefs(
     val orderKeys: List<String> = emptyList(),
     val disabledKeys: Set<String> = emptySet(),
     val extraSections: List<HomeCatalogSection> = emptyList(),
+    val customTitles: Map<String, String> = emptyMap(),
 )
 
 internal fun HomeTabScope.matchesCatalogType(type: String?): Boolean {
@@ -20,11 +21,24 @@ internal fun HomeUiState.forTabScope(
     scope: HomeTabScope,
     prefs: ScopedHomePrefs,
 ): HomeUiState {
-    if (scope == HomeTabScope.HOME) {
-        return if (prefs.extraSections.isEmpty()) this else copy(sections = sections + prefs.extraSections)
+    val orderIndex = prefs.orderKeys.withIndex().associate { it.value to it.index }
+    fun List<HomeCatalogSection>.applyUnifiedOrderAndAliases(): List<HomeCatalogSection> {
+        val renamed = map { section ->
+            val alias = prefs.customTitles[section.key]?.takeIf { it.isNotBlank() }
+            if (alias != null) section.copy(title = alias) else section
+        }
+        return if (prefs.orderKeys.isEmpty()) {
+            renamed
+        } else {
+            renamed.sortedBy { orderIndex[it.key] ?: Int.MAX_VALUE }
+        }
     }
 
-    val orderIndex = prefs.orderKeys.withIndex().associate { it.value to it.index }
+    if (scope == HomeTabScope.HOME) {
+        val combined = (sections + prefs.extraSections).applyUnifiedOrderAndAliases()
+        return if (combined == sections) this else copy(sections = combined)
+    }
+
     val matchingSections = sections.filter { section ->
         val matchesType = section.key.contains(":movie:", ignoreCase = true).let { isMovieKey ->
             when (scope) {
@@ -41,11 +55,7 @@ internal fun HomeUiState.forTabScope(
         val filteredItems = section.items.filter { scope.matchesCatalogType(it.type) }
         if (filteredItems.size == section.items.size) section else section.copy(items = filteredItems)
     }.filter { it.items.isNotEmpty() }
-    val orderedSections = (if (prefs.orderKeys.isEmpty()) {
-        matchingSections
-    } else {
-        matchingSections.sortedBy { orderIndex[it.key] ?: Int.MAX_VALUE }
-    }) + prefs.extraSections
+    val orderedSections = (matchingSections + prefs.extraSections).applyUnifiedOrderAndAliases()
 
     val filteredHeroItems = heroItems.filter { scope.matchesCatalogType(it.type) }
         .ifEmpty {

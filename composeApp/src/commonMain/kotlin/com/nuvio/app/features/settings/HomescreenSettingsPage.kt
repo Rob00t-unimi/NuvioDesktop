@@ -16,6 +16,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
@@ -24,16 +27,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -340,44 +347,68 @@ internal fun LazyListScope.homescreenSettingsContent(
                 }
             }
         }
-        val entries = homescreenCatalogListEntries(items, followAddonsOrder)
-        itemsIndexed(entries, key = { _, entry -> entry.key }) { index, entry ->
-            HomescreenCatalogListEntry(
-                entry = entry,
-                isFirst = index == 0,
-                isLast = index == entries.lastIndex,
-                isTablet = isTablet,
-            )
-        }
-    }
-    item {
-        val repoState by HomeCatalogSettingsRepository.uiState.collectAsState()
-        val traktState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsState()
-        val libraryDisplay by com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState.collectAsState()
-        val traktItems = remember(traktState.listTabs, libraryDisplay.traktListOrder) {
-            val orderIndex = libraryDisplay.traktListOrder.withIndex().associate { it.value to it.index }
-            traktState.listTabs.sortedBy { orderIndex[it.key] ?: Int.MAX_VALUE }
-        }
-        if (traktItems.isNotEmpty()) {
-            SettingsSection(
-                title = stringResource(Res.string.layout_trakt_sections),
-                isTablet = isTablet,
-            ) {
-                SettingsGroup(isTablet = isTablet) {
-                    traktItems.forEachIndexed { idx, tab ->
-                        if (idx > 0) SettingsGroupDivider(isTablet = isTablet)
-                        val displayTitle = libraryDisplay.traktListCustomNames[tab.key]?.takeIf { it.isNotBlank() } ?: tab.title
-                        SettingsSwitchRow(
-                            title = displayTitle,
-                            checked = tab.key in repoState.homeTraktSectionKeys,
-                            isTablet = isTablet,
-                            onCheckedChange = {
-                                HomeCatalogSettingsRepository.toggleScopedTraktSectionKey(HomeTabScope.HOME, tab.key)
-                            },
-                        )
-                    }
-                }
+        item(key = "homescreen_unified_catalogs_and_trakt") {
+            val repoState by HomeCatalogSettingsRepository.uiState.collectAsState()
+            val traktState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsState()
+            val libraryDisplay by com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState.collectAsState()
+            LaunchedEffect(Unit) {
+                com.nuvio.app.features.trakt.TraktLibraryRepository.ensureLoaded()
+                com.nuvio.app.features.trakt.TraktLibraryRepository.ensureFresh()
             }
+            val unifiedRows = remember(items, traktState.listTabs, repoState, libraryDisplay) {
+                val baseRows = items.map { item ->
+                    val alias = repoState.scopedCustomTitles[item.key]?.takeIf { it.isNotBlank() }
+                        ?: item.customTitle
+                    UnifiedLayoutRowItem(
+                        key = item.key,
+                        defaultTitle = item.defaultTitle,
+                        customTitle = alias,
+                        subtitle = item.addonName,
+                        enabled = item.enabled,
+                        isTrakt = false,
+                        canReorder = item.canReorder && !item.isPinnedToTop,
+                    )
+                }
+                val traktRows = traktState.listTabs.map { tab ->
+                    val alias = repoState.scopedCustomTitles[tab.key]?.takeIf { it.isNotBlank() }
+                        ?: libraryDisplay.traktListCustomNames[tab.key].orEmpty()
+                    UnifiedLayoutRowItem(
+                        key = tab.key,
+                        defaultTitle = tab.title,
+                        customTitle = alias,
+                        subtitle = "Trakt",
+                        enabled = tab.key in repoState.homeTraktSectionKeys,
+                        isTrakt = true,
+                        canReorder = true,
+                    )
+                }
+                val all = baseRows + traktRows
+                val orderIndex = repoState.homeCatalogOrder.withIndex().associate { it.value to it.index }
+                if (orderIndex.isEmpty()) all else all.sortedBy { orderIndex[it.key] ?: Int.MAX_VALUE }
+            }
+            val orderedKeys = remember(unifiedRows) { unifiedRows.map { it.key } }
+            UnifiedLayoutCatalogGroup(
+                rows = unifiedRows,
+                isTablet = isTablet,
+                onMove = { key, delta ->
+                    HomeCatalogSettingsRepository.moveScopedCatalogKey(HomeTabScope.HOME, key, orderedKeys, delta)
+                },
+                onRename = { row, newAlias ->
+                    if (row.isTrakt) {
+                        HomeCatalogSettingsRepository.setScopedCustomTitle(row.key, newAlias)
+                    } else {
+                        HomeCatalogSettingsRepository.setCustomTitle(row.key, newAlias)
+                        HomeCatalogSettingsRepository.setScopedCustomTitle(row.key, newAlias)
+                    }
+                },
+                onToggle = { row, checked ->
+                    if (row.isTrakt) {
+                        HomeCatalogSettingsRepository.toggleScopedTraktSectionKey(HomeTabScope.HOME, row.key)
+                    } else {
+                        HomeCatalogSettingsRepository.setEnabled(row.key, checked)
+                    }
+                },
+            )
         }
     }
 }
@@ -389,6 +420,11 @@ internal fun LazyListScope.scopedHomescreenSettingsContent(
 ) {
     item {
         val repoState by HomeCatalogSettingsRepository.uiState.collectAsState()
+        val traktState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsState()
+        LaunchedEffect(Unit) {
+            com.nuvio.app.features.trakt.TraktLibraryRepository.ensureLoaded()
+            com.nuvio.app.features.trakt.TraktLibraryRepository.ensureFresh()
+        }
         val isMovies = scope == HomeTabScope.MOVIES
         val tabEnabled = if (isMovies) repoState.moviesTabEnabled else repoState.seriesTabEnabled
         val heroEnabled = if (isMovies) repoState.moviesHeroEnabled else repoState.seriesHeroEnabled
@@ -399,13 +435,19 @@ internal fun LazyListScope.scopedHomescreenSettingsContent(
                 it.key.contains(":series:", ignoreCase = true) || it.key.contains(":tv:", ignoreCase = true)
             }
         }
+        val traktItems = traktState.listTabs.filter { tab ->
+            if (isMovies) tab.key != com.nuvio.app.features.trakt.TRAKT_HISTORY_SERIES_KEY
+            else tab.key != com.nuvio.app.features.trakt.TRAKT_HISTORY_MOVIES_KEY
+        }
         val disabledKeys = if (isMovies) repoState.moviesDisabledCatalogKeys else repoState.seriesDisabledCatalogKeys
-        val enabledCatalogCount = scopedCatalogs.count { it.key !in disabledKeys }
+        val activeTraktKeys = if (isMovies) repoState.moviesTraktSectionKeys else repoState.seriesTraktSectionKeys
+        val enabledCatalogCount = scopedCatalogs.count { it.key !in disabledKeys } +
+            traktItems.count { it.key in activeTraktKeys }
 
         HomescreenSummaryCard(
             isTablet = isTablet,
             enabledCatalogCount = enabledCatalogCount,
-            totalCatalogCount = scopedCatalogs.size,
+            totalCatalogCount = scopedCatalogs.size + traktItems.size,
             selectedHeroSourceCount = 0,
         )
         SettingsSection(
@@ -436,106 +478,394 @@ internal fun LazyListScope.scopedHomescreenSettingsContent(
     }
     item {
         val repoState by HomeCatalogSettingsRepository.uiState.collectAsState()
-        val isMovies = scope == HomeTabScope.MOVIES
         val traktState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsState()
-        val traktItems = traktState.listTabs.filter { tab ->
-            if (isMovies) tab.key != com.nuvio.app.features.trakt.TRAKT_HISTORY_SERIES_KEY
-            else tab.key != com.nuvio.app.features.trakt.TRAKT_HISTORY_MOVIES_KEY
-        }
-        if (traktItems.isNotEmpty()) {
-            val activeKeys = if (isMovies) repoState.moviesTraktSectionKeys else repoState.seriesTraktSectionKeys
-            SettingsSection(
-                title = stringResource(Res.string.layout_trakt_sections),
-                isTablet = isTablet,
-            ) {
-                SettingsGroup(isTablet = isTablet) {
-                    traktItems.forEachIndexed { idx, tab ->
-                        if (idx > 0) SettingsGroupDivider(isTablet = isTablet)
-                        SettingsSwitchRow(
-                            title = tab.title,
-                            checked = tab.key in activeKeys,
-                            isTablet = isTablet,
-                            onCheckedChange = {
-                                HomeCatalogSettingsRepository.toggleScopedTraktSectionKey(scope, tab.key)
-                            },
-                        )
-                    }
-                }
-            }
-        }
-    }
-    item {
-        val repoState by HomeCatalogSettingsRepository.uiState.collectAsState()
+        val libraryDisplay by com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState.collectAsState()
         val isMovies = scope == HomeTabScope.MOVIES
-        val scopedCatalogs = items.filter {
-            !it.isCollection && if (isMovies) {
-                it.key.contains(":movie:", ignoreCase = true)
-            } else {
-                it.key.contains(":series:", ignoreCase = true) || it.key.contains(":tv:", ignoreCase = true)
-            }
-        }
-        val orderKeys = if (isMovies) repoState.moviesCatalogOrder else repoState.seriesCatalogOrder
-        val orderedCatalogs = orderKeys.mapNotNull { key -> scopedCatalogs.firstOrNull { it.key == key } } +
-            scopedCatalogs.filterNot { it.key in orderKeys }
-        val orderedKeys = orderedCatalogs.map { it.key }
         val disabledKeys = if (isMovies) repoState.moviesDisabledCatalogKeys else repoState.seriesDisabledCatalogKeys
+        val activeTraktKeys = if (isMovies) repoState.moviesTraktSectionKeys else repoState.seriesTraktSectionKeys
+        val orderKeys = if (isMovies) repoState.moviesCatalogOrder else repoState.seriesCatalogOrder
+
+        val unifiedRows = remember(items, traktState.listTabs, repoState, libraryDisplay, isMovies) {
+            val catalogRows = items.filter {
+                !it.isCollection && if (isMovies) {
+                    it.key.contains(":movie:", ignoreCase = true)
+                } else {
+                    it.key.contains(":series:", ignoreCase = true) || it.key.contains(":tv:", ignoreCase = true)
+                }
+            }.map { catalog ->
+                val alias = repoState.scopedCustomTitles[catalog.key]?.takeIf { it.isNotBlank() }
+                    ?: catalog.customTitle
+                UnifiedLayoutRowItem(
+                    key = catalog.key,
+                    defaultTitle = catalog.defaultTitle,
+                    customTitle = alias,
+                    subtitle = catalog.addonName,
+                    enabled = catalog.key !in disabledKeys,
+                    isTrakt = false,
+                    canReorder = true,
+                )
+            }
+            val traktRows = traktState.listTabs.filter { tab ->
+                if (isMovies) tab.key != com.nuvio.app.features.trakt.TRAKT_HISTORY_SERIES_KEY
+                else tab.key != com.nuvio.app.features.trakt.TRAKT_HISTORY_MOVIES_KEY
+            }.map { tab ->
+                val alias = repoState.scopedCustomTitles[tab.key]?.takeIf { it.isNotBlank() }
+                    ?: libraryDisplay.traktListCustomNames[tab.key].orEmpty()
+                UnifiedLayoutRowItem(
+                    key = tab.key,
+                    defaultTitle = tab.title,
+                    customTitle = alias,
+                    subtitle = "Trakt",
+                    enabled = tab.key in activeTraktKeys,
+                    isTrakt = true,
+                    canReorder = true,
+                )
+            }
+            val all = catalogRows + traktRows
+            val orderIndex = orderKeys.withIndex().associate { it.value to it.index }
+            if (orderIndex.isEmpty()) all else all.sortedBy { orderIndex[it.key] ?: Int.MAX_VALUE }
+        }
+        val orderedKeys = remember(unifiedRows) { unifiedRows.map { it.key } }
 
         SettingsSection(
             title = stringResource(Res.string.settings_homescreen_section_catalogs),
             isTablet = isTablet,
         ) {
+            UnifiedLayoutCatalogGroup(
+                rows = unifiedRows,
+                isTablet = isTablet,
+                onMove = { key, delta ->
+                    HomeCatalogSettingsRepository.moveScopedCatalogKey(scope, key, orderedKeys, delta)
+                },
+                onRename = { row, newAlias ->
+                    HomeCatalogSettingsRepository.setScopedCustomTitle(row.key, newAlias)
+                },
+                onToggle = { row, _ ->
+                    if (row.isTrakt) {
+                        HomeCatalogSettingsRepository.toggleScopedTraktSectionKey(scope, row.key)
+                    } else {
+                        HomeCatalogSettingsRepository.toggleScopedDisabledCatalogKey(scope, row.key)
+                    }
+                },
+            )
+        }
+    }
+}
+
+internal fun LazyListScope.libraryLayoutSettingsContent(
+    isTablet: Boolean,
+) {
+    item(key = "library_display_collections_toggle") {
+        val libraryDisplay by com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState.collectAsState()
+        val tmdbState by com.nuvio.app.features.tmdb.TmdbSettingsRepository.uiState.collectAsState()
+        val hasTmdbApiKey = remember(tmdbState) {
+            com.nuvio.app.features.tmdb.TmdbSettingsRepository.effectiveApiKey().isNotBlank()
+        }
+        LaunchedEffect(Unit) {
+            com.nuvio.app.features.library.LibraryDisplaySettingsRepository.ensureLoaded()
+            com.nuvio.app.features.trakt.TraktLibraryRepository.ensureLoaded()
+            com.nuvio.app.features.trakt.TraktLibraryRepository.ensureFresh()
+        }
+        SettingsSection(
+            title = "Cofanetti e Saghe",
+            isTablet = isTablet,
+        ) {
             SettingsGroup(isTablet = isTablet) {
-                orderedCatalogs.forEachIndexed { index, catalog ->
-                    if (index > 0) SettingsGroupDivider(isTablet = isTablet)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = catalog.displayTitle.ifBlank { catalog.defaultTitle },
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.nuvio.colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (catalog.addonName.isNotBlank()) {
-                                Text(
-                                    text = catalog.addonName,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.nuvio.colors.textMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                SettingsSwitchRow(
+                    title = "Raggruppa film in cofanetti / saghe",
+                    description = if (hasTmdbApiKey) {
+                        "Raggruppa automaticamente i film della stessa saga (TMDB) in un unico cofanetto nella Libreria."
+                    } else {
+                        "Richiede una TMDB API Key configurata nelle impostazioni Integrazioni → TMDB."
+                    },
+                    checked = libraryDisplay.groupMoviesByCollection,
+                    enabled = hasTmdbApiKey || libraryDisplay.groupMoviesByCollection,
+                    isTablet = isTablet,
+                    onCheckedChange = com.nuvio.app.features.library.LibraryDisplaySettingsRepository::setGroupMoviesByCollection,
+                )
+            }
+        }
+    }
+    item(key = "library_trakt_lists_management") {
+        val traktState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsState()
+        val libraryDisplay by com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState.collectAsState()
+        val coroutineScope = rememberCoroutineScope()
+        var showImportDialog by remember { mutableStateOf(false) }
+
+        val traktRows = remember(traktState.listTabs, libraryDisplay) {
+            val orderIndex = libraryDisplay.traktListOrder.withIndex().associate { it.value to it.index }
+            traktState.listTabs
+                .sortedBy { orderIndex[it.key] ?: Int.MAX_VALUE }
+                .map { tab ->
+                    val isImported = tab.key.startsWith(com.nuvio.app.features.trakt.TRAKT_IMPORTED_LIST_PREFIX)
+                    UnifiedLayoutRowItem(
+                        key = tab.key,
+                        defaultTitle = tab.title,
+                        customTitle = libraryDisplay.traktListCustomNames[tab.key].orEmpty(),
+                        subtitle = if (isImported) "Trakt • Lista importata" else "Trakt",
+                        enabled = tab.key !in libraryDisplay.hiddenTraktListKeys,
+                        isTrakt = true,
+                        canReorder = true,
+                        canRemove = isImported,
+                    )
+                }
+        }
+        val orderedKeys = remember(traktRows) { traktRows.map { it.key } }
+
+        SettingsSection(
+            title = "Liste Trakt in Libreria",
+            isTablet = isTablet,
+            actions = {
+                NuvioActionLabel(
+                    text = "+ Importa URL",
+                    onClick = { showImportDialog = true },
+                )
+            },
+        ) {
+            if (traktRows.isEmpty()) {
+                SettingsGroup(isTablet = isTablet) {
+                    Text(
+                        text = "Collega il tuo account Trakt in Integrazioni → Trakt per gestire visibilità, ordine e alias delle tue liste.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.nuvio.colors.textSecondary,
+                        modifier = Modifier.padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 16.dp),
+                    )
+                }
+            } else {
+                UnifiedLayoutCatalogGroup(
+                    rows = traktRows,
+                    isTablet = isTablet,
+                    onMove = { key, delta ->
+                        com.nuvio.app.features.library.LibraryDisplaySettingsRepository.moveTraktList(key, orderedKeys, delta)
+                    },
+                    onRename = { row, newAlias ->
+                        com.nuvio.app.features.library.LibraryDisplaySettingsRepository.setTraktListCustomName(row.key, newAlias)
+                    },
+                    onToggle = { row, _ ->
+                        com.nuvio.app.features.library.LibraryDisplaySettingsRepository.toggleTraktListVisibility(row.key)
+                    },
+                    onRemove = { row ->
+                        val spec = row.key.removePrefix(com.nuvio.app.features.trakt.TRAKT_IMPORTED_LIST_PREFIX)
+                        com.nuvio.app.features.library.LibraryDisplaySettingsRepository.removeImportedTraktList(spec)
+                        coroutineScope.launch { com.nuvio.app.features.trakt.TraktLibraryRepository.refreshNow() }
+                    },
+                )
+            }
+        }
+
+        if (showImportDialog) {
+            var urlDraft by remember { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { showImportDialog = false },
+                title = { Text("Importa lista pubblica Trakt") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Incolla l'URL pubblico di una lista Trakt (es. https://trakt.tv/users/utente/lists/nome-lista) oppure utente/nome-lista.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        OutlinedTextField(
+                            value = urlDraft,
+                            onValueChange = { urlDraft = it },
+                            singleLine = true,
+                            placeholder = { Text("https://trakt.tv/users/.../lists/...") },
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val parsed = parseTraktPublicListInput(urlDraft)
+                            if (parsed != null) {
+                                com.nuvio.app.features.library.LibraryDisplaySettingsRepository.addImportedTraktList(parsed)
+                                coroutineScope.launch { com.nuvio.app.features.trakt.TraktLibraryRepository.refreshNow() }
+                                showImportDialog = false
+                            } else {
+                                NuvioToastController.show("URL Trakt non valido")
                             }
+                        },
+                    ) {
+                        Text("Importa")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showImportDialog = false }) {
+                        Text("Annulla")
+                    }
+                },
+            )
+        }
+    }
+}
+
+private data class UnifiedLayoutRowItem(
+    val key: String,
+    val defaultTitle: String,
+    val customTitle: String,
+    val subtitle: String,
+    val enabled: Boolean,
+    val isTrakt: Boolean,
+    val canReorder: Boolean = true,
+    val canRemove: Boolean = false,
+) {
+    val displayTitle: String
+        get() = customTitle.ifBlank { defaultTitle }
+}
+
+private fun parseTraktPublicListInput(input: String): String? {
+    val trimmed = input.trim().trimEnd('/')
+    if (trimmed.isEmpty()) return null
+    val regex = Regex("""(?:https?://)?(?:www\.)?trakt\.tv/users/([^/\s]+)/lists/([^/\s?#]+)""", RegexOption.IGNORE_CASE)
+    regex.find(trimmed)?.let { match ->
+        return "${match.groupValues[1]}/${match.groupValues[2]}"
+    }
+    val parts = trimmed.split('/').filter { it.isNotBlank() }
+    if (parts.size == 2 && !trimmed.contains("://")) {
+        return "${parts[0]}/${parts[1]}"
+    }
+    return null
+}
+
+@Composable
+private fun UnifiedLayoutCatalogGroup(
+    rows: List<UnifiedLayoutRowItem>,
+    isTablet: Boolean,
+    onMove: (String, Int) -> Unit,
+    onRename: (UnifiedLayoutRowItem, String) -> Unit,
+    onToggle: (UnifiedLayoutRowItem, Boolean) -> Unit,
+    onRemove: ((UnifiedLayoutRowItem) -> Unit)? = null,
+) {
+    var editingRow by remember { mutableStateOf<UnifiedLayoutRowItem?>(null) }
+
+    SettingsGroup(isTablet = isTablet) {
+        rows.forEachIndexed { index, row ->
+            if (index > 0) SettingsGroupDivider(isTablet = isTablet)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = row.displayTitle,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.nuvio.colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val subtitleText = buildString {
+                        if (row.subtitle.isNotBlank()) append(row.subtitle)
+                        if (row.customTitle.isNotBlank() && row.customTitle != row.defaultTitle) {
+                            if (isNotEmpty()) append(" • ")
+                            append(row.defaultTitle)
                         }
-                        IconButton(
-                            onClick = { HomeCatalogSettingsRepository.moveScopedCatalogKey(scope, catalog.key, orderedKeys, -1) },
-                            enabled = index > 0,
-                            modifier = Modifier.size(32.dp),
-                        ) {
-                            Icon(imageVector = Icons.Rounded.KeyboardArrowUp, contentDescription = null)
-                        }
-                        IconButton(
-                            onClick = { HomeCatalogSettingsRepository.moveScopedCatalogKey(scope, catalog.key, orderedKeys, 1) },
-                            enabled = index < orderedCatalogs.lastIndex,
-                            modifier = Modifier.size(32.dp),
-                        ) {
-                            Icon(imageVector = Icons.Rounded.KeyboardArrowDown, contentDescription = null)
-                        }
-                        androidx.compose.material3.Switch(
-                            checked = catalog.key !in disabledKeys,
-                            onCheckedChange = {
-                                HomeCatalogSettingsRepository.toggleScopedDisabledCatalogKey(scope, catalog.key)
-                            },
+                    }
+                    if (subtitleText.isNotBlank()) {
+                        Text(
+                            text = subtitleText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.nuvio.colors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
+                IconButton(
+                    onClick = { editingRow = row },
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = "Rinomina",
+                        tint = MaterialTheme.nuvio.colors.textSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                if (row.canRemove && onRemove != null) {
+                    IconButton(
+                        onClick = { onRemove(row) },
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Delete,
+                            contentDescription = "Rimuovi",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = { onMove(row.key, -1) },
+                    enabled = row.canReorder && index > 0,
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(imageVector = Icons.Rounded.KeyboardArrowUp, contentDescription = "Sposta su")
+                }
+                IconButton(
+                    onClick = { onMove(row.key, 1) },
+                    enabled = row.canReorder && index < rows.lastIndex,
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(imageVector = Icons.Rounded.KeyboardArrowDown, contentDescription = "Sposta giù")
+                }
+                Switch(
+                    checked = row.enabled,
+                    onCheckedChange = { checked -> onToggle(row, checked) },
+                )
             }
         }
+    }
+
+    editingRow?.let { target ->
+        var aliasDraft by remember(target.key) { mutableStateOf(target.customTitle) }
+        AlertDialog(
+            onDismissRequest = { editingRow = null },
+            title = { Text("Alias sezione") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Nome originale: ${target.defaultTitle}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.nuvio.colors.textSecondary,
+                    )
+                    OutlinedTextField(
+                        value = aliasDraft,
+                        onValueChange = { aliasDraft = it },
+                        singleLine = true,
+                        placeholder = { Text(target.defaultTitle) },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onRename(target, aliasDraft)
+                        editingRow = null
+                    },
+                ) {
+                    Text("Salva")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (target.customTitle.isNotBlank()) {
+                        TextButton(
+                            onClick = {
+                                onRename(target, "")
+                                editingRow = null
+                            },
+                        ) {
+                            Text("Ripristina")
+                        }
+                    }
+                    TextButton(onClick = { editingRow = null }) {
+                        Text("Annulla")
+                    }
+                }
+            },
+        )
     }
 }
 

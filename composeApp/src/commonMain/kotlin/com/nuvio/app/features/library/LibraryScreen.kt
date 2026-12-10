@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
@@ -24,9 +25,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -67,6 +70,7 @@ import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioDropdownOption
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
 import com.nuvio.app.core.ui.NuvioScreen
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioViewAllPillSize
@@ -182,7 +186,7 @@ fun LibraryScreen(
         if (!screenActive) listState.stopScroll()
     }
     val isRemoteSource = uiState.sourceMode != LibrarySourceMode.LOCAL
-    val visibleSections = remember(
+    val rawVisibleSections = remember(
         uiState.sections,
         uiState.sourceMode,
         displaySettings.hiddenTraktListKeys,
@@ -200,6 +204,50 @@ fun LibraryScreen(
                 }
         } else {
             uiState.sections
+        }
+    }
+    var movieCollectionsByItemId by remember {
+        mutableStateOf<Map<String, com.nuvio.app.features.tmdb.TmdbMetadataService.MovieCollectionSummary>>(emptyMap())
+    }
+    LaunchedEffect(rawVisibleSections, displaySettings.groupMoviesByCollection) {
+        if (!displaySettings.groupMoviesByCollection) return@LaunchedEffect
+        val allMovies = rawVisibleSections.flatMap { it.items }
+            .filter { it.type.equals("movie", ignoreCase = true) && it.id !in movieCollectionsByItemId }
+        if (allMovies.isEmpty()) return@LaunchedEffect
+        val resolved = MovieCollectionGrouper.resolveCollectionsForMovies(allMovies)
+        if (resolved.isNotEmpty()) {
+            movieCollectionsByItemId = movieCollectionsByItemId + resolved
+        }
+    }
+    val (visibleSections, groupedCollectionsByKey) = remember(
+        rawVisibleSections,
+        displaySettings.groupMoviesByCollection,
+        movieCollectionsByItemId,
+    ) {
+        if (!displaySettings.groupMoviesByCollection || movieCollectionsByItemId.isEmpty()) {
+            rawVisibleSections to emptyMap<String, GroupedMovieCollection>()
+        } else {
+            val allCollections = LinkedHashMap<String, GroupedMovieCollection>()
+            val groupedSections = rawVisibleSections.map { section ->
+                val (groupedItems, sectionCollections) = MovieCollectionGrouper.groupItems(
+                    items = section.items,
+                    collectionByItemId = movieCollectionsByItemId,
+                )
+                allCollections.putAll(sectionCollections)
+                section.copy(items = groupedItems)
+            }
+            groupedSections to allCollections
+        }
+    }
+    var activeCollectionDialog by remember { mutableStateOf<GroupedMovieCollection?>(null) }
+    val effectivePosterClick: (LibraryItem) -> Unit = { clicked ->
+        val grouped = if (clicked.id.startsWith(MOVIE_COLLECTION_ID_PREFIX)) {
+            groupedCollectionsByKey[clicked.id]
+        } else null
+        if (grouped != null) {
+            activeCollectionDialog = grouped
+        } else {
+            onPosterClick?.invoke(clicked)
         }
     }
     val effectiveSortOption = effectiveLibrarySortOption(
@@ -564,7 +612,7 @@ fun LibraryScreen(
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                                 sortOption = effectiveSortOption,
                                 posterPattern = effectivePosterPattern,
-                                onPosterClick = onPosterClick,
+                                onPosterClick = effectivePosterClick,
                                 onSectionViewAllClick = onSectionViewAllClick,
                                 onPosterLongClick = onPosterLongClick,
                                 onDisintegrated = disintegration::onExited,
@@ -575,7 +623,7 @@ fun LibraryScreen(
                                 watchedKeys = watchedUiState.watchedKeys,
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                                 posterPattern = effectivePosterPattern,
-                                onPosterClick = onPosterClick,
+                                onPosterClick = effectivePosterClick,
                                 onPosterLongClick = onPosterLongClick,
                             )
                         }
@@ -583,7 +631,111 @@ fun LibraryScreen(
                 }
             }
         }
+
+        activeCollectionDialog?.let { collection ->
+            MovieCollectionDialog(
+                collection = collection,
+                watchedKeys = watchedUiState.watchedKeys,
+                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                onMovieClick = { movie ->
+                    activeCollectionDialog = null
+                    onPosterClick?.invoke(movie)
+                },
+                onDismiss = { activeCollectionDialog = null },
+            )
+        }
     }
+}
+
+@Composable
+private fun MovieCollectionDialog(
+    collection: GroupedMovieCollection,
+    watchedKeys: Set<String>,
+    fullyWatchedSeriesKeys: Set<String>,
+    onMovieClick: (LibraryItem) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = collection.name,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${collection.items.size} film nella saga",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.nuvio.colors.textSecondary,
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                collection.items.forEachIndexed { idx, movie ->
+                    val watched = WatchingState.isPosterWatched(
+                        watchedKeys = watchedKeys,
+                        item = movie.toMetaPreview(),
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable { onMovieClick(movie) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = "${idx + 1}.",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.nuvio.colors.textMuted,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = movie.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.nuvio.colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val year = movie.releaseInfo?.takeIf { it.isNotBlank() }
+                            if (year != null) {
+                                Text(
+                                    text = year,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.nuvio.colors.textSecondary,
+                                )
+                            }
+                        }
+                        if (watched) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = "Visto",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) {
+                Text("Chiudi")
+            }
+        },
+    )
 }
 
 private fun LazyListScope.cloudLibraryContent(

@@ -1196,6 +1196,47 @@ object TmdbMetadataService {
         merged
     }
 
+    @Serializable
+    private data class TmdbBelongsToCollectionDto(
+        val id: Int = 0,
+        val name: String? = null,
+        @SerialName("poster_path") val posterPath: String? = null,
+    )
+
+    @Serializable
+    private data class TmdbMovieCollectionLookupResponse(
+        @SerialName("belongs_to_collection") val belongsToCollection: TmdbBelongsToCollectionDto? = null,
+    )
+
+    internal data class MovieCollectionSummary(
+        val id: Int,
+        val name: String,
+        val posterUrl: String?,
+    )
+
+    private val movieCollectionSummaryCache = mutableMapOf<Int, MovieCollectionSummary?>()
+
+    internal suspend fun fetchMovieCollectionSummary(movieId: Int): MovieCollectionSummary? {
+        movieCollectionSummaryCache[movieId]?.let { return it }
+        if (movieCollectionSummaryCache.containsKey(movieId)) return null
+        val details = fetch<TmdbMovieCollectionLookupResponse>(
+            endpoint = "movie/$movieId",
+            query = mapOf("language" to TmdbSettingsRepository.snapshot().language.ifBlank { "it-IT" }),
+        ) ?: return null
+        val col = details.belongsToCollection
+        val summary = if (col != null && col.id > 0 && !col.name.isNullOrBlank()) {
+            MovieCollectionSummary(
+                id = col.id,
+                name = col.name.trim(),
+                posterUrl = buildImageUrl(col.posterPath, "w500"),
+            )
+        } else {
+            null
+        }
+        movieCollectionSummaryCache[movieId] = summary
+        return summary
+    }
+
     internal suspend fun fetchMovieReleaseDatesRaw(movieId: Int): List<TmdbMovieReleaseDateCountry>? =
         fetch<TmdbMovieReleaseDatesResponse>(endpoint = "movie/$movieId/release_dates")?.results
 

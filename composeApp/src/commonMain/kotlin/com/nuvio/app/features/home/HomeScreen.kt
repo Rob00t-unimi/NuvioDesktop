@@ -174,7 +174,19 @@ fun HomeScreen(
     }
     val traktUiState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsStateWithLifecycle()
     val libraryDisplaySettings by com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState.collectAsStateWithLifecycle()
-    val scopedPrefs = remember(tabScope, homeSettingsUiState, traktUiState, libraryDisplaySettings) {
+    val hasAnyEnabledTraktSections = homeSettingsUiState.homeTraktSectionKeys.isNotEmpty() ||
+        homeSettingsUiState.moviesTraktSectionKeys.isNotEmpty() ||
+        homeSettingsUiState.seriesTraktSectionKeys.isNotEmpty()
+    LaunchedEffect(hasAnyEnabledTraktSections) {
+        if (hasAnyEnabledTraktSections) {
+            com.nuvio.app.features.trakt.TraktLibraryRepository.ensureLoaded()
+            com.nuvio.app.features.trakt.TraktLibraryRepository.ensureFresh()
+        }
+    }
+    val mergedCustomTitles = remember(homeSettingsUiState.scopedCustomTitles, libraryDisplaySettings.traktListCustomNames) {
+        libraryDisplaySettings.traktListCustomNames + homeSettingsUiState.scopedCustomTitles
+    }
+    val scopedPrefs = remember(tabScope, homeSettingsUiState, traktUiState, libraryDisplaySettings, mergedCustomTitles) {
         fun buildTraktExtraSections(selectedKeys: Set<String>, filterByScope: Boolean): List<HomeCatalogSection> {
             if (selectedKeys.isEmpty()) return emptyList()
             val orderIndex = libraryDisplaySettings.traktListOrder.withIndex().associate { it.value to it.index }
@@ -185,7 +197,7 @@ fun HomeScreen(
                     val rawItems = traktUiState.entriesByList[tab.key].orEmpty()
                     val items = (if (filterByScope) rawItems.filter { tabScope.matchesCatalogType(it.type) } else rawItems)
                         .map { it.toMetaPreview() }
-                    val displayTitle = libraryDisplaySettings.traktListCustomNames[tab.key]
+                    val displayTitle = mergedCustomTitles[tab.key]
                         ?.takeIf { it.isNotBlank() } ?: tab.title
                     if (items.isEmpty()) null else HomeCatalogSection(
                         key = tab.key,
@@ -202,19 +214,23 @@ fun HomeScreen(
         }
         when (tabScope) {
             HomeTabScope.HOME -> ScopedHomePrefs(
+                orderKeys = homeSettingsUiState.homeCatalogOrder,
                 extraSections = buildTraktExtraSections(homeSettingsUiState.homeTraktSectionKeys, filterByScope = false),
+                customTitles = mergedCustomTitles,
             )
             HomeTabScope.MOVIES -> ScopedHomePrefs(
                 heroEnabled = homeSettingsUiState.moviesHeroEnabled,
                 orderKeys = homeSettingsUiState.moviesCatalogOrder,
                 disabledKeys = homeSettingsUiState.moviesDisabledCatalogKeys,
                 extraSections = buildTraktExtraSections(homeSettingsUiState.moviesTraktSectionKeys, filterByScope = true),
+                customTitles = mergedCustomTitles,
             )
             HomeTabScope.SERIES -> ScopedHomePrefs(
                 heroEnabled = homeSettingsUiState.seriesHeroEnabled,
                 orderKeys = homeSettingsUiState.seriesCatalogOrder,
                 disabledKeys = homeSettingsUiState.seriesDisabledCatalogKeys,
                 extraSections = buildTraktExtraSections(homeSettingsUiState.seriesTraktSectionKeys, filterByScope = true),
+                customTitles = mergedCustomTitles,
             )
         }
     }
@@ -955,8 +971,33 @@ fun HomeScreen(
     val sectionsMap = remember(homeUiState.sections) {
         homeUiState.sections.associateBy(HomeCatalogSection::key)
     }
-    val enabledHomeItems = remember(homeSettingsUiState.items) {
-        homeSettingsUiState.items.filter { it.enabled }
+    val enabledHomeItems = remember(homeSettingsUiState.items, scopedPrefs, tabScope) {
+        val baseItems = if (tabScope == HomeTabScope.HOME) {
+            homeSettingsUiState.items.filter { it.enabled }
+        } else {
+            homeSettingsUiState.items.filter { !it.isCollection && it.key !in scopedPrefs.disabledKeys }
+        }
+        val existingKeys = baseItems.mapTo(mutableSetOf()) { it.key }
+        val extraItems = scopedPrefs.extraSections
+            .filter { it.key !in existingKeys }
+            .map { section ->
+                HomeCatalogSettingsItem(
+                    key = section.key,
+                    defaultTitle = section.title,
+                    addonName = section.addonName,
+                    customTitle = scopedPrefs.customTitles[section.key].orEmpty(),
+                    enabled = true,
+                    heroSourceEnabled = false,
+                    order = Int.MAX_VALUE,
+                )
+            }
+        val combined = baseItems + extraItems
+        if (scopedPrefs.orderKeys.isEmpty()) {
+            combined
+        } else {
+            val orderIndex = scopedPrefs.orderKeys.withIndex().associate { it.value to it.index }
+            combined.sortedBy { orderIndex[it.key] ?: Int.MAX_VALUE }
+        }
     }
     val keyedEnabledHomeItems = remember(enabledHomeItems) {
         enabledHomeItems.withDuplicateSafeLazyKeys(HomeCatalogSettingsItem::key)

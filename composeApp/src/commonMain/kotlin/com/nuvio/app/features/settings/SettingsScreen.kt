@@ -748,6 +748,7 @@ private fun MobileSettingsScreen(
                     onHomescreenClick = onHomescreenClick,
                     onMoviesScreenClick = { onPageChange(SettingsPage.MoviesScreen) },
                     onSeriesScreenClick = { onPageChange(SettingsPage.SeriesScreen) },
+                    onLibraryScreenClick = { onPageChange(SettingsPage.LibraryScreen) },
                     onMetaScreenClick = onMetaScreenClick,
                     onStreamsClick = { onPageChange(SettingsPage.Streams) },
                     onCollectionsClick = onCollectionsClick,
@@ -836,6 +837,9 @@ private fun MobileSettingsScreen(
                     scope = com.nuvio.app.features.home.HomeTabScope.SERIES,
                     isTablet = false,
                     items = homescreenItems,
+                )
+                SettingsPage.LibraryScreen -> libraryLayoutSettingsContent(
+                    isTablet = false,
                 )
                 SettingsPage.MetaScreen -> metaScreenSettingsContent(
                     isTablet = false,
@@ -1206,6 +1210,7 @@ private fun TabletSettingsScreen(
                             onHomescreenClick = { openInlinePage(SettingsPage.Homescreen) },
                             onMoviesScreenClick = { openInlinePage(SettingsPage.MoviesScreen) },
                             onSeriesScreenClick = { openInlinePage(SettingsPage.SeriesScreen) },
+                            onLibraryScreenClick = { openInlinePage(SettingsPage.LibraryScreen) },
                             onMetaScreenClick = { openInlinePage(SettingsPage.MetaScreen) },
                             onStreamsClick = { openInlinePage(SettingsPage.Streams) },
                             onCollectionsClick = onCollectionsClick,
@@ -1294,6 +1299,9 @@ private fun TabletSettingsScreen(
                             scope = com.nuvio.app.features.home.HomeTabScope.SERIES,
                             isTablet = true,
                             items = homescreenItems,
+                        )
+                        SettingsPage.LibraryScreen -> libraryLayoutSettingsContent(
+                            isTablet = true,
                         )
                         SettingsPage.MetaScreen -> metaScreenSettingsContent(
                             isTablet = true,
