@@ -75,6 +75,7 @@ object LibraryDisplaySettingsRepository {
         if (_uiState.value.sortOption == sortOption) return
         _uiState.value = _uiState.value.copy(sortOption = sortOption)
         persist()
+        com.nuvio.app.features.home.HomeCatalogSettingsSyncService.triggerPush()
     }
 
     fun setSelectedSection(sectionKey: String) {
@@ -98,6 +99,7 @@ object LibraryDisplaySettingsRepository {
         val updated = if (key in current) current - key else current + key
         _uiState.value = _uiState.value.copy(hiddenTraktListKeys = updated)
         persist()
+        com.nuvio.app.features.home.HomeCatalogSettingsSyncService.triggerPush()
     }
 
     fun addImportedTraktList(spec: String) {
@@ -106,6 +108,7 @@ object LibraryDisplaySettingsRepository {
         if (spec in current) return
         _uiState.value = _uiState.value.copy(importedTraktListSpecs = current + spec)
         persist()
+        com.nuvio.app.features.home.HomeCatalogSettingsSyncService.triggerPush()
     }
 
     fun removeImportedTraktList(spec: String) {
@@ -114,6 +117,7 @@ object LibraryDisplaySettingsRepository {
         if (spec !in current) return
         _uiState.value = _uiState.value.copy(importedTraktListSpecs = current - spec)
         persist()
+        com.nuvio.app.features.home.HomeCatalogSettingsSyncService.triggerPush()
     }
 
     fun moveTraktList(key: String, availableKeys: List<String>, delta: Int) {
@@ -129,6 +133,7 @@ object LibraryDisplaySettingsRepository {
         effective.add(target, effective.removeAt(index))
         _uiState.value = _uiState.value.copy(traktListOrder = effective)
         persist()
+        com.nuvio.app.features.home.HomeCatalogSettingsSyncService.triggerPush()
     }
 
     fun setTraktListCustomName(key: String, customName: String) {
@@ -139,12 +144,47 @@ object LibraryDisplaySettingsRepository {
         if (updated == current) return
         _uiState.value = _uiState.value.copy(traktListCustomNames = updated)
         persist()
+        com.nuvio.app.features.home.HomeCatalogSettingsSyncService.triggerPush()
     }
 
     fun setGroupMoviesByCollection(enabled: Boolean) {
         ensureLoaded()
         if (_uiState.value.groupMoviesByCollection == enabled) return
         _uiState.value = _uiState.value.copy(groupMoviesByCollection = enabled)
+        persist()
+        com.nuvio.app.features.home.HomeCatalogSettingsSyncService.triggerPush()
+    }
+
+    fun toCustomSyncPayload(): com.nuvio.app.features.home.SyncLibraryDisplayCustomPayload {
+        ensureLoaded()
+        val s = _uiState.value
+        return com.nuvio.app.features.home.SyncLibraryDisplayCustomPayload(
+            sortOption = s.sortOption.name,
+            hiddenTraktListKeys = s.hiddenTraktListKeys,
+            importedTraktListSpecs = s.importedTraktListSpecs,
+            traktListOrder = s.traktListOrder,
+            traktListCustomNames = s.traktListCustomNames,
+            groupMoviesByCollection = s.groupMoviesByCollection,
+        )
+    }
+
+    fun applyCustomSyncPayload(payload: com.nuvio.app.features.home.SyncLibraryDisplayCustomPayload?) {
+        if (payload == null) return
+        ensureLoaded()
+        val current = _uiState.value
+        val resolvedSort = payload.sortOption
+            ?.let { name -> LibrarySortOption.entries.firstOrNull { it.name == name } }
+            ?: current.sortOption
+        val updated = current.copy(
+            sortOption = resolvedSort,
+            hiddenTraktListKeys = payload.hiddenTraktListKeys,
+            importedTraktListSpecs = payload.importedTraktListSpecs,
+            traktListOrder = payload.traktListOrder,
+            traktListCustomNames = payload.traktListCustomNames,
+            groupMoviesByCollection = payload.groupMoviesByCollection,
+        )
+        if (updated == current) return
+        _uiState.value = updated
         persist()
     }
 

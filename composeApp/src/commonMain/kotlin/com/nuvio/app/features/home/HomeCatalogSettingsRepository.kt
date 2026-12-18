@@ -382,6 +382,7 @@ object HomeCatalogSettingsRepository {
         homeTabEnabled = enabled
         publish()
         persist()
+        HomeCatalogSettingsSyncService.triggerPush()
     }
 
     fun moveNavTab(tabName: String, availableTabNames: List<String>, delta: Int) {
@@ -397,6 +398,7 @@ object HomeCatalogSettingsRepository {
         navTabOrder = effective
         publish()
         persist()
+        HomeCatalogSettingsSyncService.triggerPush()
     }
 
     fun resetNavTabOrder() {
@@ -405,6 +407,7 @@ object HomeCatalogSettingsRepository {
         navTabOrder = emptyList()
         publish()
         persist()
+        HomeCatalogSettingsSyncService.triggerPush()
     }
 
     fun setMoviesTabEnabled(enabled: Boolean) {
@@ -413,6 +416,7 @@ object HomeCatalogSettingsRepository {
         moviesTabEnabled = enabled
         publish()
         persist()
+        HomeCatalogSettingsSyncService.triggerPush()
     }
 
     fun setSeriesTabEnabled(enabled: Boolean) {
@@ -421,6 +425,7 @@ object HomeCatalogSettingsRepository {
         seriesTabEnabled = enabled
         publish()
         persist()
+        HomeCatalogSettingsSyncService.triggerPush()
     }
 
     fun toggleScopedTraktSectionKey(scope: HomeTabScope, key: String) {
@@ -434,6 +439,7 @@ object HomeCatalogSettingsRepository {
                 }
                 publish()
                 persist()
+                HomeCatalogSettingsSyncService.triggerPush()
             }
             HomeTabScope.MOVIES -> {
                 moviesTraktSectionKeys = if (key in moviesTraktSectionKeys) {
@@ -443,6 +449,7 @@ object HomeCatalogSettingsRepository {
                 }
                 publish()
                 persist()
+                HomeCatalogSettingsSyncService.triggerPush()
             }
             HomeTabScope.SERIES -> {
                 seriesTraktSectionKeys = if (key in seriesTraktSectionKeys) {
@@ -452,6 +459,7 @@ object HomeCatalogSettingsRepository {
                 }
                 publish()
                 persist()
+                HomeCatalogSettingsSyncService.triggerPush()
             }
         }
     }
@@ -464,11 +472,13 @@ object HomeCatalogSettingsRepository {
                 moviesHeroEnabled = enabled
                 publish()
                 persist()
+                HomeCatalogSettingsSyncService.triggerPush()
             }
             HomeTabScope.SERIES -> if (seriesHeroEnabled != enabled) {
                 seriesHeroEnabled = enabled
                 publish()
                 persist()
+                HomeCatalogSettingsSyncService.triggerPush()
             }
         }
     }
@@ -485,6 +495,7 @@ object HomeCatalogSettingsRepository {
                 }
                 publish()
                 persist()
+                HomeCatalogSettingsSyncService.triggerPush()
             }
             HomeTabScope.SERIES -> {
                 seriesDisabledCatalogKeys = if (key in seriesDisabledCatalogKeys) {
@@ -494,6 +505,7 @@ object HomeCatalogSettingsRepository {
                 }
                 publish()
                 persist()
+                HomeCatalogSettingsSyncService.triggerPush()
             }
         }
     }
@@ -520,6 +532,7 @@ object HomeCatalogSettingsRepository {
         }
         publish()
         persist()
+        HomeCatalogSettingsSyncService.triggerPush()
     }
 
     fun setScopedCustomTitle(key: String, alias: String) {
@@ -530,6 +543,7 @@ object HomeCatalogSettingsRepository {
         scopedCustomTitles = updated
         publish()
         persist()
+        HomeCatalogSettingsSyncService.triggerPush()
     }
 
     fun setFollowAddonsOrder(enabled: Boolean) {
@@ -949,6 +963,22 @@ object HomeCatalogSettingsRepository {
             hideUnreleasedContent = hideUnreleasedContent,
             hideUnreleasedCountry = hideUnreleasedCountry,
             hideUnreleasedReleaseType = hideUnreleasedReleaseType.name,
+            homeTabEnabled = homeTabEnabled,
+            moviesTabEnabled = moviesTabEnabled,
+            seriesTabEnabled = seriesTabEnabled,
+            moviesHeroEnabled = moviesHeroEnabled,
+            seriesHeroEnabled = seriesHeroEnabled,
+            navTabOrder = navTabOrder,
+            homeCatalogOrder = homeCatalogOrder,
+            moviesCatalogOrder = moviesCatalogOrder,
+            seriesCatalogOrder = seriesCatalogOrder,
+            moviesDisabledCatalogKeys = moviesDisabledCatalogKeys,
+            seriesDisabledCatalogKeys = seriesDisabledCatalogKeys,
+            scopedCustomTitles = scopedCustomTitles,
+            homeTraktSectionKeys = homeTraktSectionKeys,
+            moviesTraktSectionKeys = moviesTraktSectionKeys,
+            seriesTraktSectionKeys = seriesTraktSectionKeys,
+            libraryDisplayCustom = com.nuvio.app.features.library.LibraryDisplaySettingsRepository.toCustomSyncPayload(),
             items = items,
         )
     }
@@ -959,6 +989,22 @@ object HomeCatalogSettingsRepository {
         hideUnreleasedContent = payload.hideUnreleasedContent
         hideUnreleasedCountry = TmdbRegionalReleaseChecker.normalizeCountryCode(payload.hideUnreleasedCountry)
         hideUnreleasedReleaseType = RegionalReleaseType.fromKey(payload.hideUnreleasedReleaseType)
+        homeTabEnabled = payload.homeTabEnabled
+        moviesTabEnabled = payload.moviesTabEnabled
+        seriesTabEnabled = payload.seriesTabEnabled
+        moviesHeroEnabled = payload.moviesHeroEnabled
+        seriesHeroEnabled = payload.seriesHeroEnabled
+        navTabOrder = payload.navTabOrder
+        homeCatalogOrder = payload.homeCatalogOrder
+        moviesCatalogOrder = payload.moviesCatalogOrder
+        seriesCatalogOrder = payload.seriesCatalogOrder
+        moviesDisabledCatalogKeys = payload.moviesDisabledCatalogKeys
+        seriesDisabledCatalogKeys = payload.seriesDisabledCatalogKeys
+        scopedCustomTitles = payload.scopedCustomTitles
+        homeTraktSectionKeys = payload.homeTraktSectionKeys
+        moviesTraktSectionKeys = payload.moviesTraktSectionKeys
+        seriesTraktSectionKeys = payload.seriesTraktSectionKeys
+        com.nuvio.app.features.library.LibraryDisplaySettingsRepository.applyCustomSyncPayload(payload.libraryDisplayCustom)
         if (payload.items.isNotEmpty()) {
             val existingHeroState = preferences.mapValues { it.value.heroSourceEnabled }
             val remotePreferences = payload.items.associate { item ->
