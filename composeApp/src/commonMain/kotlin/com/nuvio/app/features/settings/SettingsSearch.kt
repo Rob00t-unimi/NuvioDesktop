@@ -226,6 +226,48 @@ internal fun settingsSearchEntries(
         description = stringResource(Res.string.compose_settings_root_layout_description),
     )
     addPage(
+        page = SettingsPage.MoviesScreen,
+        key = "custom-movies-screen",
+        title = stringResource(Res.string.compose_nav_movies),
+        description = "Cataloghi, liste Trakt, ordine, Hero e Continua a guardare per la sezione Film",
+    )
+    addPage(
+        page = SettingsPage.SeriesScreen,
+        key = "custom-series-screen",
+        title = stringResource(Res.string.compose_nav_series),
+        description = "Cataloghi, liste Trakt, ordine, Hero e Continua a guardare per la sezione Serie TV",
+    )
+    addPage(
+        page = SettingsPage.LibraryScreen,
+        key = "custom-library-screen",
+        title = stringResource(Res.string.compose_nav_library),
+        description = "Liste Trakt, ordine, alias, importazione liste pubbliche e voto IMDb",
+    )
+    addRow(
+        page = SettingsPage.Layout,
+        key = "custom-movie-collections",
+        title = "Raggruppa film in cofanetti / saghe",
+        description = "Raggruppa automaticamente i film della stessa saga TMDB in un unico cofanetto in tutta l'app",
+        pageLabel = layoutPage,
+        section = "Cofanetti e saghe",
+    )
+    addRow(
+        page = SettingsPage.Layout,
+        key = "custom-nav-tab-order",
+        title = "Menu di navigazione / Sidebar",
+        description = "Riordina e attiva o disattiva le sezioni Home, Film, Serie TV nella barra laterale",
+        pageLabel = layoutPage,
+        section = "Menu di navigazione",
+    )
+    addRow(
+        page = SettingsPage.PlaybackStreamSelection,
+        key = "custom-smart-autoplay",
+        title = "Smart Auto-Play e Fallback automatico",
+        description = "Bilanciato, HTTP veloce, Massima qualità, fallback automatico su errore, timeout e buffering",
+        pageLabel = playbackPage,
+        section = "Selezione flussi",
+    )
+    addPage(
         page = SettingsPage.About,
         key = "about",
         title = pageTitles.getValue(SettingsPage.About),
@@ -1189,15 +1231,16 @@ private fun SettingsSearchRevealItem(
 }
 
 @Composable
-private fun SettingsSearchField(
+internal fun SettingsSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         singleLine = true,
         shape = RoundedCornerShape(NuvioTokens.Radius.xl),
         leadingIcon = {

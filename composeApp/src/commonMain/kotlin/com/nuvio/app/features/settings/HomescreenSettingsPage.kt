@@ -1,7 +1,9 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,10 +21,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.VerticalAlignBottom
+import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -835,6 +841,8 @@ private fun parseTraktPublicListInput(input: String): String? {
     return null
 }
 
+private enum class CatalogListFilter { ALL, ENABLED, DISABLED, TRAKT }
+
 @Composable
 private fun UnifiedLayoutCatalogGroup(
     rows: List<UnifiedLayoutRowItem>,
@@ -848,104 +856,317 @@ private fun UnifiedLayoutCatalogGroup(
 ) {
     var editingRow by remember { mutableStateOf<UnifiedLayoutRowItem?>(null) }
     var sortingRow by remember { mutableStateOf<UnifiedLayoutRowItem?>(null) }
+    var movingRow by remember { mutableStateOf<Pair<UnifiedLayoutRowItem, Int>?>(null) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var activeFilter by rememberSaveable { mutableStateOf(CatalogListFilter.ALL.name) }
+    var visibleLimit by rememberSaveable { mutableStateOf(40) }
 
-    SettingsGroup(isTablet = isTablet) {
-        rows.forEachIndexed { index, row ->
-            if (index > 0) SettingsGroupDivider(isTablet = isTablet)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = row.displayTitle,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.nuvio.colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val subtitleText = buildString {
-                        if (row.subtitle.isNotBlank()) append(row.subtitle)
-                        if (row.customTitle.isNotBlank() && row.customTitle != row.defaultTitle) {
-                            if (isNotEmpty()) append(" • ")
-                            append(row.defaultTitle)
-                        }
-                        if (row.sortOrder.isNotBlank() && row.sortOrder != "DEFAULT") {
-                            if (isNotEmpty()) append(" • ")
-                            append(catalogSortOrderLabel(row.sortOrder))
+    val filterEnum = CatalogListFilter.entries.firstOrNull { it.name == activeFilter } ?: CatalogListFilter.ALL
+    val indexedRows = remember(rows) { rows.mapIndexed { idx, row -> idx to row } }
+    val firstReorderableIndex = remember(rows) { rows.indexOfFirst { it.canReorder }.coerceAtLeast(0) }
+    val enabledCount = remember(rows) { rows.count { it.enabled } }
+    val disabledCount = rows.size - enabledCount
+    val traktCount = remember(rows) { rows.count { it.isTrakt } }
+
+    val filteredRows = remember(indexedRows, searchQuery, filterEnum) {
+        val q = searchQuery.trim().lowercase()
+        indexedRows.filter { (_, row) ->
+            val matchesFilter = when (filterEnum) {
+                CatalogListFilter.ALL -> true
+                CatalogListFilter.ENABLED -> row.enabled
+                CatalogListFilter.DISABLED -> !row.enabled
+                CatalogListFilter.TRAKT -> row.isTrakt
+            }
+            if (!matchesFilter) return@filter false
+            if (q.isEmpty()) return@filter true
+            row.displayTitle.lowercase().contains(q) ||
+                row.defaultTitle.lowercase().contains(q) ||
+                row.subtitle.lowercase().contains(q)
+        }
+    }
+    val displayedRows = if (searchQuery.isNotBlank() || filteredRows.size <= visibleLimit) {
+        filteredRows
+    } else {
+        filteredRows.take(visibleLimit)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (rows.size > 6) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                placeholder = { Text("Cerca catalogo o addon (${rows.size} totali)...") },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                trailingIcon = if (searchQuery.isNotBlank()) {
+                    {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Pulisci")
                         }
                     }
-                    if (subtitleText.isNotBlank()) {
+                } else null,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val chips = buildList {
+                    add(CatalogListFilter.ALL to "Tutti (${rows.size})")
+                    add(CatalogListFilter.ENABLED to "Attivi ($enabledCount)")
+                    add(CatalogListFilter.DISABLED to "Disattivi ($disabledCount)")
+                    if (traktCount > 0) add(CatalogListFilter.TRAKT to "Trakt ($traktCount)")
+                }
+                chips.forEach { (chipFilter, label) ->
+                    val selected = filterEnum == chipFilter
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.nuvio.colors.textSecondary,
+                        modifier = Modifier
+                            .background(
+                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.nuvio.colors.surfaceCard,
+                                RoundedCornerShape(999.dp),
+                            )
+                            .clickable {
+                                activeFilter = chipFilter.name
+                                visibleLimit = 40
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
+
+        SettingsGroup(isTablet = isTablet) {
+            if (displayedRows.isEmpty()) {
+                Text(
+                    text = "Nessun catalogo corrisponde al filtro.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.nuvio.colors.textMuted,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                )
+            }
+            displayedRows.forEachIndexed { displayIndex, (realIndex, row) ->
+                if (displayIndex > 0) SettingsGroupDivider(isTablet = isTablet)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = if (isTablet) 16.dp else 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (row.canReorder && rows.size > 1) {
                         Text(
-                            text = subtitleText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.nuvio.colors.textMuted,
+                            text = "#${realIndex + 1}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                    RoundedCornerShape(6.dp),
+                                )
+                                .clickable { movingRow = row to realIndex }
+                                .padding(horizontal = 7.dp, vertical = 4.dp),
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f).padding(end = 4.dp)) {
+                        Text(
+                            text = row.displayTitle,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (row.enabled) MaterialTheme.nuvio.colors.textPrimary else MaterialTheme.nuvio.colors.textMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        val subtitleText = buildString {
+                            if (row.subtitle.isNotBlank()) append(row.subtitle)
+                            if (row.customTitle.isNotBlank() && row.customTitle != row.defaultTitle) {
+                                if (isNotEmpty()) append(" • ")
+                                append(row.defaultTitle)
+                            }
+                            if (row.sortOrder.isNotBlank() && row.sortOrder != "DEFAULT") {
+                                if (isNotEmpty()) append(" • ")
+                                append(catalogSortOrderLabel(row.sortOrder))
+                            }
+                        }
+                        if (subtitleText.isNotBlank()) {
+                            Text(
+                                text = subtitleText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.nuvio.colors.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
-                }
-                if (onSortChange != null) {
-                    val hasCustomSort = row.sortOrder.isNotBlank() && row.sortOrder != "DEFAULT"
+                    if (onSortChange != null) {
+                        val hasCustomSort = row.sortOrder.isNotBlank() && row.sortOrder != "DEFAULT"
+                        IconButton(
+                            onClick = { sortingRow = row },
+                            modifier = Modifier.size(30.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Sort,
+                                contentDescription = "Ordinamento",
+                                tint = if (hasCustomSort) MaterialTheme.colorScheme.primary else MaterialTheme.nuvio.colors.textSecondary,
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                    }
                     IconButton(
-                        onClick = { sortingRow = row },
-                        modifier = Modifier.size(32.dp),
+                        onClick = { editingRow = row },
+                        modifier = Modifier.size(30.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Sort,
-                            contentDescription = "Ordinamento",
-                            tint = if (hasCustomSort) MaterialTheme.colorScheme.primary else MaterialTheme.nuvio.colors.textSecondary,
-                            modifier = Modifier.size(18.dp),
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = "Rinomina",
+                            tint = MaterialTheme.nuvio.colors.textSecondary,
+                            modifier = Modifier.size(17.dp),
                         )
                     }
-                }
-                IconButton(
-                    onClick = { editingRow = row },
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Edit,
-                        contentDescription = "Rinomina",
-                        tint = MaterialTheme.nuvio.colors.textSecondary,
-                        modifier = Modifier.size(18.dp),
+                    if (row.canRemove && onRemove != null) {
+                        IconButton(
+                            onClick = { onRemove(row) },
+                            modifier = Modifier.size(30.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Delete,
+                                contentDescription = "Rimuovi",
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                    }
+                    if (rows.size > 2) {
+                        IconButton(
+                            onClick = { onMove(row.key, firstReorderableIndex - realIndex) },
+                            enabled = row.canReorder && realIndex > firstReorderableIndex,
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.VerticalAlignTop,
+                                contentDescription = "Porta in cima",
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = { onMove(row.key, -1) },
+                        enabled = row.canReorder && realIndex > firstReorderableIndex,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowUp,
+                            contentDescription = "Sposta su",
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                    IconButton(
+                        onClick = { onMove(row.key, 1) },
+                        enabled = row.canReorder && realIndex < rows.lastIndex,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Sposta giù",
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                    if (rows.size > 2) {
+                        IconButton(
+                            onClick = { onMove(row.key, rows.lastIndex - realIndex) },
+                            enabled = row.canReorder && realIndex < rows.lastIndex,
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.VerticalAlignBottom,
+                                contentDescription = "Porta in fondo",
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = row.enabled,
+                        onCheckedChange = { checked -> onToggle(row, checked) },
+                        modifier = Modifier.padding(start = 4.dp),
                     )
                 }
-                if (row.canRemove && onRemove != null) {
-                    IconButton(
-                        onClick = { onRemove(row) },
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Delete,
-                            contentDescription = "Rimuovi",
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = { onMove(row.key, -1) },
-                    enabled = row.canReorder && index > 0,
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(imageVector = Icons.Rounded.KeyboardArrowUp, contentDescription = "Sposta su")
-                }
-                IconButton(
-                    onClick = { onMove(row.key, 1) },
-                    enabled = row.canReorder && index < rows.lastIndex,
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(imageVector = Icons.Rounded.KeyboardArrowDown, contentDescription = "Sposta giù")
-                }
-                Switch(
-                    checked = row.enabled,
-                    onCheckedChange = { checked -> onToggle(row, checked) },
-                )
             }
         }
+
+        if (searchQuery.isBlank() && filteredRows.size > displayedRows.size) {
+            val remaining = filteredRows.size - displayedRows.size
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            ) {
+                TextButton(onClick = { visibleLimit += 40 }) {
+                    Text("Mostra altri (+${minOf(40, remaining)})")
+                }
+                TextButton(onClick = { visibleLimit = filteredRows.size }) {
+                    Text("Mostra tutti (${filteredRows.size})")
+                }
+            }
+        }
+    }
+
+    movingRow?.let { (target, currentIndex) ->
+        var posDraft by remember(target.key, currentIndex) { mutableStateOf((currentIndex + 1).toString()) }
+        val minPos = firstReorderableIndex + 1
+        val maxPos = rows.size
+        AlertDialog(
+            onDismissRequest = { movingRow = null },
+            title = { Text("Sposta posizione") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "${target.displayTitle}\nPosizione attuale: #${currentIndex + 1} di $maxPos (intervallo $minPos–$maxPos)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.nuvio.colors.textSecondary,
+                    )
+                    OutlinedTextField(
+                        value = posDraft,
+                        onValueChange = { input -> posDraft = input.filter { it.isDigit() } },
+                        singleLine = true,
+                        label = { Text("Nuova posizione ($minPos–$maxPos)") },
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            onMove(target.key, firstReorderableIndex - currentIndex)
+                            movingRow = null
+                        }) { Text("Prima ($minPos)") }
+                        TextButton(onClick = {
+                            val mid = (firstReorderableIndex + rows.lastIndex) / 2
+                            onMove(target.key, mid - currentIndex)
+                            movingRow = null
+                        }) { Text("Metà (${(firstReorderableIndex + rows.lastIndex) / 2 + 1})") }
+                        TextButton(onClick = {
+                            onMove(target.key, rows.lastIndex - currentIndex)
+                            movingRow = null
+                        }) { Text("Ultima ($maxPos)") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val parsed = posDraft.toIntOrNull()?.coerceIn(minPos, maxPos)
+                        if (parsed != null) {
+                            onMove(target.key, (parsed - 1) - currentIndex)
+                        }
+                        movingRow = null
+                    },
+                ) { Text("Sposta") }
+            },
+            dismissButton = {
+                TextButton(onClick = { movingRow = null }) { Text("Annulla") }
+            },
+        )
     }
 
     editingRow?.let { target ->

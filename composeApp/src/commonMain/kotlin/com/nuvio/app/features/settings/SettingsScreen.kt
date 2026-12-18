@@ -10,7 +10,13 @@ import com.nuvio.app.core.ui.FocusPresence
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import com.nuvio.app.isDesktop
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -132,7 +138,7 @@ private fun watchPartyRow(onClick: () -> Unit): (() -> Unit)? {
     return onClick.takeIf { available }
 }
 
-private fun SettingsPage.isEnabledByPolicy(): Boolean =
+internal fun SettingsPage.isEnabledByPolicy(): Boolean =
     when (this) {
         SettingsPage.SupportersContributors -> AppFeaturePolicy.supportersContributorsPageEnabled
         SettingsPage.PlaybackP2p -> P2pSettingsRepository.isVisible
@@ -586,7 +592,7 @@ private fun MobileSettingsScreen(
     val saveableStateHolder = rememberSaveableStateHolder()
     saveableStateHolder.SaveableStateProvider(page.name) {
         var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
-        var rootSearchVisible by rememberSaveable { mutableStateOf(false) }
+        var rootSearchVisible by rememberSaveable { mutableStateOf(true) }
         var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }
         val listState = rememberLazyListState()
         ScreenActivityEffect(listState) { screenActive ->
@@ -985,11 +991,12 @@ private fun TabletSettingsScreen(
 
     val saveableStateHolder = rememberSaveableStateHolder()
     val categoryEntryRequester = remember { FocusRequester() }
+    var globalSearchQuery by rememberSaveable { mutableStateOf("") }
 
     Row(modifier = Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier
-                .width(280.dp)
+                .width(300.dp)
                 .fillMaxSize(),
             color = MaterialTheme.colorScheme.surface,
         ) {
@@ -1003,54 +1010,140 @@ private fun TabletSettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
-                        .padding(bottom = 20.dp),
-                    style = MaterialTheme.typography.displayLarge,
+                        .padding(bottom = 12.dp),
+                    style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                SettingsSearchField(
+                    query = globalSearchQuery,
+                    onQueryChange = { globalSearchQuery = it },
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 14.dp),
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                Spacer(modifier = Modifier.height(10.dp))
-                SettingsCategory.entries.forEach { category ->
-                    SettingsSidebarItem(
-                        label = stringResource(category.labelRes),
-                        icon = category.icon,
-                        selected = category == activeCategory,
-                        onClick = {
-                            selectedCategory = category.name
-                            if (page != SettingsPage.Root) {
-                                onPageChange(SettingsPage.Root)
-                            }
-                        },
-                        modifier = Modifier
-                            .focusProperties {
-                                if (category == SettingsCategory.entries.first()) {
-                                    up = FocusRequester.Cancel
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 10.dp),
+                ) {
+                    SettingsCategory.entries.forEach { category ->
+                        val isSelectedCategory = category == activeCategory && globalSearchQuery.isBlank()
+                        SettingsSidebarItem(
+                            label = stringResource(category.labelRes),
+                            icon = category.icon,
+                            selected = isSelectedCategory,
+                            onClick = {
+                                globalSearchQuery = ""
+                                selectedCategory = category.name
+                                if (page != SettingsPage.Root) {
+                                    onPageChange(SettingsPage.Root)
                                 }
-                                if (category == SettingsCategory.entries.last()) {
-                                    down = FocusRequester.Cancel
+                            },
+                            modifier = Modifier
+                                .focusProperties {
+                                    if (category == SettingsCategory.entries.first()) {
+                                        up = FocusRequester.Cancel
+                                    }
+                                    if (category == SettingsCategory.entries.last()) {
+                                        down = FocusRequester.Cancel
+                                    }
+                                    right = ContentEntry.requester
                                 }
-                                right = ContentEntry.requester
+                                .then(
+                                    if (category == activeCategory) {
+                                        Modifier.focusRequester(categoryEntryRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        )
+                        if (isSelectedCategory) {
+                            val quickPages = when (category) {
+                                SettingsCategory.You -> listOf(SettingsPage.Account)
+                                SettingsCategory.Look -> listOf(
+                                    SettingsPage.Appearance,
+                                    SettingsPage.Layout,
+                                    SettingsPage.Homescreen,
+                                    SettingsPage.MoviesScreen,
+                                    SettingsPage.SeriesScreen,
+                                    SettingsPage.LibraryScreen,
+                                )
+                                SettingsCategory.Watch -> buildList {
+                                    add(SettingsPage.Playback)
+                                    add(SettingsPage.PlaybackStreamSelection)
+                                    if (SettingsPage.Plugins.isEnabledByPolicy()) add(SettingsPage.Plugins)
+                                    add(SettingsPage.Addons)
+                                    if (com.nuvio.app.features.p2p.P2pSettingsRepository.isVisible) {
+                                        add(SettingsPage.PlaybackP2p)
+                                    }
+                                }
+                                SettingsCategory.Services -> listOf(
+                                    SettingsPage.TraktAuthentication,
+                                    SettingsPage.TmdbEnrichment,
+                                    SettingsPage.Debrid,
+                                    SettingsPage.Integrations,
+                                )
+                                SettingsCategory.System -> listOf(
+                                    SettingsPage.Advanced,
+                                    SettingsPage.About,
+                                )
                             }
-                            .then(
-                                if (category == activeCategory) {
-                                    Modifier.focusRequester(categoryEntryRequester)
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                    )
+                            quickPages.forEach { subPage ->
+                                val isCurrentSub = page == subPage
+                                val subShape = RoundedCornerShape(8.dp)
+                                Text(
+                                    text = stringResource(subPage.titleRes),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (isCurrentSub) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (isCurrentSub) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 52.dp, end = 16.dp, top = 2.dp, bottom = 2.dp)
+                                        .background(
+                                            if (isCurrentSub) {
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                            } else {
+                                                androidx.compose.ui.graphics.Color.Transparent
+                                            },
+                                            subShape,
+                                        )
+                                        .clickable {
+                                            globalSearchQuery = ""
+                                            openInlinePage(subPage)
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                        }
+                    }
                 }
             }
         }
 
-        saveableStateHolder.SaveableStateProvider(page.name) {
+        val activePaneKey = if (globalSearchQuery.isNotBlank()) "search" else page.name
+        saveableStateHolder.SaveableStateProvider(activePaneKey) {
             var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
             var rootSearchVisible by rememberSaveable { mutableStateOf(false) }
             var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }
+            val effectiveSearchQuery = globalSearchQuery.ifBlank { settingsSearchQuery }
             val hapticFeedback = LocalHapticFeedback.current
             val hapticScope = rememberCoroutineScope()
             fun openSearchTarget(target: SettingsSearchTarget) {
+                globalSearchQuery = ""
+                settingsSearchQuery = ""
                 when (target) {
                     is SettingsSearchTarget.Page -> {
                         if (target.page.isEnabledByPolicy()) {
@@ -1113,25 +1206,64 @@ private fun TabletSettingsScreen(
                     if (showInternalHeader) {
                         item {
                             val previousPage = page.previousPage()
-                            TabletPageHeader(
-                                title = if (page == SettingsPage.Root) {
-                                    if (settingsSearchQuery.isBlank()) {
-                                        stringResource(activeCategory.labelRes)
-                                    } else {
-                                        stringResource(Res.string.compose_settings_page_root)
+                            val breadcrumbText = if (globalSearchQuery.isNotBlank() || page == SettingsPage.Root) {
+                                null
+                            } else {
+                                buildList {
+                                    add(stringResource(page.category.labelRes))
+                                    val parent = page.parentPage
+                                    if (parent != null && parent != SettingsPage.Root) {
+                                        add(stringResource(parent.titleRes))
                                     }
+                                }.joinToString("  ›  ")
+                            }
+                            TabletPageHeader(
+                                title = if (globalSearchQuery.isNotBlank()) {
+                                    stringResource(Res.string.compose_settings_page_root)
+                                } else if (page == SettingsPage.Root) {
+                                    stringResource(activeCategory.labelRes)
                                 } else {
                                     stringResource(page.titleRes)
                                 },
-                                showBack = previousPage != null,
-                                onBack = onNavigateBack,
+                                showBack = globalSearchQuery.isNotBlank() || previousPage != null,
+                                onBack = {
+                                    if (globalSearchQuery.isNotBlank()) {
+                                        globalSearchQuery = ""
+                                    } else {
+                                        onNavigateBack()
+                                    }
+                                },
+                                breadcrumb = breadcrumbText,
                             )
                         }
                     }
-                    when (page) {
+                    if (globalSearchQuery.isNotBlank()) {
+                        settingsSearchRootContent(
+                            query = globalSearchQuery,
+                            entries = {
+                                settingsSearchEntries(
+                                    isTablet = true,
+                                    pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
+                                    notificationsEnabled = AppFeaturePolicy.notificationsEnabled,
+                                    externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported,
+                                    supportersContributorsPageEnabled = AppFeaturePolicy.supportersContributorsPageEnabled,
+                                    accountDeletionEnabled = AppFeaturePolicy.accountDeletionEnabled,
+                                    personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
+                                    liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
+                                    switchProfileAvailable = onSwitchProfile != null,
+                                    checkForUpdatesAvailable = onCheckForUpdatesClick != null,
+                                )
+                            },
+                            isTablet = true,
+                            showSearchField = false,
+                            animateSearchField = false,
+                            onQueryChange = { globalSearchQuery = it },
+                            onTargetClick = { openSearchTarget(it) },
+                        )
+                    } else when (page) {
                         SettingsPage.Root -> {
                             settingsSearchRootContent(
-                                query = settingsSearchQuery,
+                                query = effectiveSearchQuery,
                                 entries = {
                                     settingsSearchEntries(
                                         isTablet = true,
@@ -1147,12 +1279,12 @@ private fun TabletSettingsScreen(
                                     )
                                 },
                                 isTablet = true,
-                                showSearchField = rootSearchVisible,
-                                animateSearchField = rootSearchRevealAnimating,
+                                showSearchField = false,
+                                animateSearchField = false,
                                 onQueryChange = { settingsSearchQuery = it },
                                 onTargetClick = { openSearchTarget(it) },
                             )
-                            if (settingsSearchQuery.isBlank()) {
+                            if (effectiveSearchQuery.isBlank()) {
                                 settingsRootContent(
                                     isTablet = true,
                                     onPageClick = ::openInlinePage,

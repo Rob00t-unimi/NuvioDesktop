@@ -190,6 +190,7 @@ internal fun TabletPageHeader(
     title: String,
     showBack: Boolean,
     onBack: () -> Unit,
+    breadcrumb: String? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     Box(
@@ -217,12 +218,25 @@ internal fun TabletPageHeader(
                     iconSize = tokens.icons.md,
                 )
             }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineLarge,
-                color = tokens.colors.textPrimary,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (!breadcrumb.isNullOrBlank()) {
+                    Text(
+                        text = breadcrumb,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = tokens.colors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = tokens.colors.textPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

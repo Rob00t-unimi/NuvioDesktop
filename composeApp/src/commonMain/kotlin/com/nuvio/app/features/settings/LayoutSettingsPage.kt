@@ -105,7 +105,7 @@ internal fun LazyListScope.layoutSettingsContent(
 ) {
     item {
         SettingsSection(
-            title = stringResource(Res.string.settings_appearance_section_home),
+            title = "Schermate principali",
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
@@ -132,11 +132,19 @@ internal fun LazyListScope.layoutSettingsContent(
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_nav_library),
-                    description = "Liste Trakt, ordine e alias nella Libreria",
+                    description = "Liste Trakt, ordine, alias e importazione liste pubbliche",
                     isTablet = isTablet,
                     onClick = onLibraryScreenClick,
                 )
-                SettingsGroupDivider(isTablet = isTablet)
+            }
+        }
+    }
+    item {
+        SettingsSection(
+            title = "Cofanetti e visualizzazione",
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
                 val libraryDisplay by remember {
                     com.nuvio.app.features.library.LibraryDisplaySettingsRepository.ensureLoaded()
                     com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState
