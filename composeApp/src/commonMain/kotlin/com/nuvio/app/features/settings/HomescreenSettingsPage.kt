@@ -673,42 +673,16 @@ internal fun LazyListScope.scopedHomescreenSettingsContent(
 internal fun LazyListScope.libraryLayoutSettingsContent(
     isTablet: Boolean,
 ) {
-    item(key = "library_display_collections_toggle") {
-        val libraryDisplay by com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState.collectAsState()
-        val tmdbState by com.nuvio.app.features.tmdb.TmdbSettingsRepository.uiState.collectAsState()
-        val hasTmdbApiKey = remember(tmdbState) {
-            com.nuvio.app.features.tmdb.TmdbSettingsRepository.effectiveApiKey().isNotBlank()
-        }
-        LaunchedEffect(Unit) {
-            com.nuvio.app.features.library.LibraryDisplaySettingsRepository.ensureLoaded()
-            com.nuvio.app.features.trakt.TraktLibraryRepository.ensureLoaded()
-            com.nuvio.app.features.trakt.TraktLibraryRepository.ensureFresh()
-        }
-        SettingsSection(
-            title = "Cofanetti e Saghe",
-            isTablet = isTablet,
-        ) {
-            SettingsGroup(isTablet = isTablet) {
-                SettingsSwitchRow(
-                    title = "Raggruppa film in cofanetti / saghe",
-                    description = if (hasTmdbApiKey) {
-                        "Raggruppa automaticamente i film della stessa saga (TMDB) in un unico cofanetto in tutta l'app (Home, Film, Cataloghi e Libreria)."
-                    } else {
-                        "Richiede una TMDB API Key configurata nelle impostazioni Integrazioni → TMDB."
-                    },
-                    checked = libraryDisplay.groupMoviesByCollection,
-                    enabled = hasTmdbApiKey || libraryDisplay.groupMoviesByCollection,
-                    isTablet = isTablet,
-                    onCheckedChange = com.nuvio.app.features.library.LibraryDisplaySettingsRepository::setGroupMoviesByCollection,
-                )
-            }
-        }
-    }
     item(key = "library_trakt_lists_management") {
         val traktState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsState()
         val libraryDisplay by com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState.collectAsState()
         val coroutineScope = rememberCoroutineScope()
         var showImportDialog by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            com.nuvio.app.features.library.LibraryDisplaySettingsRepository.ensureLoaded()
+            com.nuvio.app.features.trakt.TraktLibraryRepository.ensureLoaded()
+            com.nuvio.app.features.trakt.TraktLibraryRepository.ensureFresh()
+        }
 
         val traktRows = remember(traktState.listTabs, libraryDisplay) {
             val orderIndex = libraryDisplay.traktListOrder.withIndex().associate { it.value to it.index }

@@ -132,9 +132,30 @@ internal fun LazyListScope.layoutSettingsContent(
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_nav_library),
-                    description = "Liste Trakt, ordine, alias e cofanetti / saghe",
+                    description = "Liste Trakt, ordine e alias nella Libreria",
                     isTablet = isTablet,
                     onClick = onLibraryScreenClick,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                val libraryDisplay by remember {
+                    com.nuvio.app.features.library.LibraryDisplaySettingsRepository.ensureLoaded()
+                    com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState
+                }.collectAsStateWithLifecycle()
+                val tmdbState by com.nuvio.app.features.tmdb.TmdbSettingsRepository.uiState.collectAsStateWithLifecycle()
+                val hasTmdbApiKey = remember(tmdbState) {
+                    com.nuvio.app.features.tmdb.TmdbSettingsRepository.effectiveApiKey().isNotBlank()
+                }
+                SettingsSwitchRow(
+                    title = "Raggruppa film in cofanetti / saghe",
+                    description = if (hasTmdbApiKey) {
+                        "Raggruppa automaticamente i film della stessa saga (TMDB) in un unico cofanetto in tutta l'app."
+                    } else {
+                        "Richiede una TMDB API Key configurata nelle impostazioni Servizi → Integrazioni → TMDB."
+                    },
+                    checked = libraryDisplay.groupMoviesByCollection,
+                    enabled = hasTmdbApiKey || libraryDisplay.groupMoviesByCollection,
+                    isTablet = isTablet,
+                    onCheckedChange = com.nuvio.app.features.library.LibraryDisplaySettingsRepository::setGroupMoviesByCollection,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
