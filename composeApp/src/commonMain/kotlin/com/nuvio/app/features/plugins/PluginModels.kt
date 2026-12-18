@@ -94,6 +94,7 @@ data class PluginRuntimeResult(
     val pluginBadges: List<PluginStreamBadge> = emptyList(),
     val cardMeta: PluginStreamCardMeta? = null,
     val presentation: PluginStreamPresentation? = null,
+    val bingeGroup: String? = null,
 )
 
 @Serializable

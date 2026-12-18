@@ -4,6 +4,9 @@ enum class StreamAutoPlayMode {
     MANUAL,
     FIRST_STREAM,
     REGEX_MATCH,
+    SMART_BALANCED,
+    SMART_FAST_HTTP,
+    SMART_MAX_QUALITY,
 }
 
 enum class StreamAutoPlaySource {

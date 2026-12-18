@@ -166,9 +166,14 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         resetAddonSubtitlesIfSourceChanged()
         WatchProgressRepository.ensureLoaded()
 
-        // A source that does not finish loading within the configured time counts as failed when
-        // falling back to the next source. It has an effect only where that fallback applies.
-        val startupTimeoutSeconds = playerSettingsUiState.streamAutoPlayFallbackStartupTimeoutSeconds
+        // Differentiated startup timeout: direct HTTP/HLS fails fast (<= 6s), while Torrent/P2P
+        // gets the full configured startup timeout before falling back to the next source.
+        val isTorrentOrP2p = !activeTorrentInfoHash.isNullOrBlank() ||
+            activeSourceUrl.contains("127.0.0.1") ||
+            activeSourceUrl.contains("localhost") ||
+            activeSourceUrl.startsWith("p2p://", ignoreCase = true)
+        val configuredTimeout = playerSettingsUiState.streamAutoPlayFallbackStartupTimeoutSeconds
+        val startupTimeoutSeconds = if (isTorrentOrP2p) configuredTimeout else minOf(configuredTimeout, 6)
         delay(startupTimeoutSeconds * 1_000L)
         if (!initialLoadCompleted && errorMessage == null) {
             tryFallbackToNextSourceAfterError(

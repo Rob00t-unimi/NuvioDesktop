@@ -119,9 +119,13 @@ internal fun PluginRuntimeResult.toStreamItem(
         addonId = addonId,
         streamType = normalizeStreamType(type),
         behaviorHints = if (requestHeaders.isEmpty()) {
-            StreamBehaviorHints(clearKeys = clearKeys)
+            StreamBehaviorHints(
+                bingeGroup = bingeGroup?.trim()?.takeIf { it.isNotEmpty() },
+                clearKeys = clearKeys,
+            )
         } else {
             StreamBehaviorHints(
+                bingeGroup = bingeGroup?.trim()?.takeIf { it.isNotEmpty() },
                 notWebReady = true,
                 proxyHeaders = StreamProxyHeaders(request = requestHeaders),
                 clearKeys = clearKeys,

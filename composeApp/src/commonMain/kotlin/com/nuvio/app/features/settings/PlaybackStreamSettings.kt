@@ -101,7 +101,7 @@ internal fun PlaybackStreamSettings(
             SettingsGroup(isTablet = isTablet) {
                 SettingsNavigationRow(
                     title = stringResource(Res.string.settings_playback_stream_selection_mode),
-                    description = stringResource(settings.streamAutoPlayMode.labelRes),
+                    description = settings.streamAutoPlayMode.displayLabel(),
                     isTablet = isTablet,
                     onClick = { showAutoPlayModeDialog = true },
                 )
@@ -413,9 +413,23 @@ internal fun StreamAutoPlaySource.labelRes(pluginsEnabled: Boolean): StringResou
     StreamAutoPlaySource.ENABLED_PLUGINS_ONLY -> Res.string.settings_playback_source_scope_enabled_plugins_only
 }
 
+@Composable
+internal fun StreamAutoPlayMode.displayLabel(): String = when (this) {
+    StreamAutoPlayMode.MANUAL -> stringResource(Res.string.settings_playback_stream_selection_mode_manual)
+    StreamAutoPlayMode.FIRST_STREAM -> stringResource(Res.string.settings_playback_stream_selection_mode_first_stream)
+    StreamAutoPlayMode.REGEX_MATCH -> stringResource(Res.string.settings_playback_stream_selection_mode_regex)
+    StreamAutoPlayMode.SMART_BALANCED -> "Smart • Bilanciato"
+    StreamAutoPlayMode.SMART_FAST_HTTP -> "Smart • Avvio rapido (HTTP)"
+    StreamAutoPlayMode.SMART_MAX_QUALITY -> "Smart • Qualità massima (Torrent)"
+}
+
 internal val StreamAutoPlayMode.labelRes: StringResource
     get() = when (this) {
         StreamAutoPlayMode.MANUAL -> Res.string.settings_playback_stream_selection_mode_manual
-        StreamAutoPlayMode.FIRST_STREAM -> Res.string.settings_playback_stream_selection_mode_first_stream
+        StreamAutoPlayMode.FIRST_STREAM,
+        StreamAutoPlayMode.SMART_BALANCED,
+        StreamAutoPlayMode.SMART_FAST_HTTP,
+        StreamAutoPlayMode.SMART_MAX_QUALITY,
+        -> Res.string.settings_playback_stream_selection_mode_first_stream
         StreamAutoPlayMode.REGEX_MATCH -> Res.string.settings_playback_stream_selection_mode_regex
     }

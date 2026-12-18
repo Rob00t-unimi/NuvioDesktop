@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -148,6 +150,36 @@ fun DetailActionButtons(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+            }
+
+            if (onPlayLongClick != null && playEnabled) {
+                Spacer(modifier = Modifier.width(10.dp))
+                Surface(
+                    onClick = onPlayLongClick,
+                    modifier = Modifier
+                        .height(buttonHeight)
+                        .nuvioFocusBorder(playShape),
+                    shape = playShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = if (isTablet) 18.dp else 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.List,
+                            contentDescription = "Fonti",
+                            modifier = Modifier.size(if (isTablet) 20.dp else 18.dp),
+                        )
+                        Text(
+                            text = "Fonti",
+                            style = if (isTablet) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
 

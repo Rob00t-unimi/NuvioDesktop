@@ -48,18 +48,33 @@ internal fun StreamAutoPlayModeDialog(
     val options = listOf(
         Triple(
             StreamAutoPlayMode.MANUAL,
-            Res.string.settings_playback_stream_selection_mode_manual,
-            Res.string.settings_playback_stream_selection_mode_manual_description,
+            stringResource(Res.string.settings_playback_stream_selection_mode_manual),
+            stringResource(Res.string.settings_playback_stream_selection_mode_manual_description),
+        ),
+        Triple(
+            StreamAutoPlayMode.SMART_BALANCED,
+            "Smart • Bilanciato",
+            "Sceglie automaticamente la fonte migliore bilanciando avvio rapido HTTP, qualità e salute swarm Torrent (penalizza <3 seed). Ricorda la fonte sulle serie.",
+        ),
+        Triple(
+            StreamAutoPlayMode.SMART_FAST_HTTP,
+            "Smart • Avvio rapido (HTTP)",
+            "Privilegia fonti HTTP/HLS veloci, con fallback automatico ai migliori Torrent sani in caso di errore o lentezza.",
+        ),
+        Triple(
+            StreamAutoPlayMode.SMART_MAX_QUALITY,
+            "Smart • Qualità massima (Torrent)",
+            "Privilegia 4K/HDR e Torrent con swarm sano (≥3 seed), con fallback automatico a HTTP se lento o non disponibile.",
         ),
         Triple(
             StreamAutoPlayMode.FIRST_STREAM,
-            Res.string.settings_playback_stream_selection_mode_first_stream,
-            Res.string.settings_playback_stream_selection_mode_first_stream_description,
+            stringResource(Res.string.settings_playback_stream_selection_mode_first_stream),
+            stringResource(Res.string.settings_playback_stream_selection_mode_first_stream_description),
         ),
         Triple(
             StreamAutoPlayMode.REGEX_MATCH,
-            Res.string.settings_playback_stream_selection_mode_regex,
-            Res.string.settings_playback_stream_selection_mode_regex_description,
+            stringResource(Res.string.settings_playback_stream_selection_mode_regex),
+            stringResource(Res.string.settings_playback_stream_selection_mode_regex_description),
         ),
     )
 
@@ -71,11 +86,11 @@ internal fun StreamAutoPlayModeDialog(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            options.forEach { (mode, titleRes, descriptionRes) ->
+            options.forEach { (mode, title, description) ->
                 val isSelected = mode == selectedMode
                 DialogOption(
-                    text = stringResource(titleRes),
-                    description = stringResource(descriptionRes),
+                    text = title,
+                    description = description,
                     selected = isSelected,
                     onClick = { onModeSelected(mode) },
                 )

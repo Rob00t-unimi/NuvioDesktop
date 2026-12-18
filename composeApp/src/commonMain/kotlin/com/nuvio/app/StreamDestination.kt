@@ -252,6 +252,7 @@ internal fun StreamDestination(
             contentLanguage = resolveLaunchContentLanguage(),
             sourceFilename = stream.behaviorHints.filename,
             stream = stream,
+            sourceAutoSelected = replaceStreamRoute,
         )
 
         autoPlayNavigationStarted = replaceStreamRoute

@@ -300,10 +300,15 @@ internal object PluginRuntime {
                                 "sizeText" to metaObj.stringOrNull("sizeText"),
                                 "bitrateText" to metaObj.stringOrNull("bitrateText"),
                                 "seeders" to metaObj["seeders"]?.jsonPrimitive?.intOrNull,
+                                "peers" to metaObj["peers"]?.jsonPrimitive?.intOrNull,
+                                "transport" to metaObj.stringOrNull("transport"),
+                                "sourceId" to metaObj.stringOrNull("sourceId"),
                             )
                         },
                     ),
                     presentation = dynamicPresentation,
+                    bingeGroup = item.stringOrNull("bingeGroup")
+                        ?: (item["behaviorHints"] as? JsonObject)?.stringOrNull("bingeGroup"),
                 )
             }.filter { it.url.isNotBlank() }
         }.getOrElse { emptyList() }

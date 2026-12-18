@@ -116,6 +116,9 @@ data class PluginStreamCardMeta(
     val sizeText: String? = null,
     val bitrateText: String? = null,
     val seeders: Int? = null,
+    val peers: Int? = null,
+    val transport: String? = null,
+    val sourceId: String? = null,
 )
 
 data class PluginStreamPresentation(
@@ -223,13 +226,24 @@ object PluginStreamPresentationSanitizer {
             is String -> rawSeeders.trim().toIntOrNull()?.takeIf { it >= 0 }
             else -> null
         }
+        val peers = when (val rawPeers = rawMap["peers"]) {
+            is Int -> rawPeers.takeIf { it >= 0 }
+            is Number -> rawPeers.toInt().takeIf { it >= 0 }
+            is String -> rawPeers.trim().toIntOrNull()?.takeIf { it >= 0 }
+            else -> null
+        }
+        val transport = sanitizePlainText(rawMap["transport"] as? String, 12)?.lowercase()
+        val sourceId = sanitizePlainText(rawMap["sourceId"] as? String, 32)?.lowercase()
         if (
             resolution == null &&
             resolutionTag == null &&
             languageTag == null &&
             sizeText == null &&
             bitrateText == null &&
-            seeders == null
+            seeders == null &&
+            peers == null &&
+            transport == null &&
+            sourceId == null
         ) {
             return null
         }
@@ -240,6 +254,9 @@ object PluginStreamPresentationSanitizer {
             sizeText = sizeText,
             bitrateText = bitrateText,
             seeders = seeders,
+            peers = peers,
+            transport = transport,
+            sourceId = sourceId,
         )
     }
 
