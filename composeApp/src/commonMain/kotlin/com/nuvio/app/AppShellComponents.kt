@@ -832,40 +832,43 @@ internal fun DesktopHoverSidebar(
                 label = "desktop_sidebar_nav_offset",
             )
 
-            Column(
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = profileTopPadding)
-                    .fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(DesktopSidebarItemHeight)
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onProfileStackVisibleChange(!profileStackVisible) },
-                        )
-                        .controllerFocusable(
-                            id = "sidebar_profile_trigger",
-                            zone = ControllerFocusZone.Navigation,
-                            shape = RoundedCornerShape(12.dp),
-                            cornerRadius = 12.dp,
-                            selectLabel = activeProfileName,
-                            onSelect = { onProfileStackVisibleChange(!profileStackVisible) },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    DesktopSidebarProfileTrigger(
-                        profile = activeProfile,
-                        avatars = avatars,
-                        label = activeProfileName,
-                        expanded = sidebarExpanded,
+                    .fillMaxWidth()
+                    .height(DesktopSidebarItemHeight)
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { onProfileStackVisibleChange(!profileStackVisible) },
                     )
-                }
+                    .controllerFocusable(
+                        id = "sidebar_profile_trigger",
+                        zone = ControllerFocusZone.Navigation,
+                        shape = RoundedCornerShape(12.dp),
+                        cornerRadius = 12.dp,
+                        selectLabel = activeProfileName,
+                        onSelect = { onProfileStackVisibleChange(!profileStackVisible) },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                DesktopSidebarProfileTrigger(
+                    profile = activeProfile,
+                    avatars = avatars,
+                    label = activeProfileName,
+                    expanded = sidebarExpanded,
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 16.dp)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
                 DesktopSidebarItem(
                     id = "sidebar_settings",
                     label = stringResource(Res.string.compose_settings_page_root),
