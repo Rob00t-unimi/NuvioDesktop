@@ -260,6 +260,7 @@ fun LibraryScreen(
                 selected = visibleSortOption,
                 sourceMode = uiState.sourceMode,
                 providerOrders = providerOrders.ranks,
+                perListSortOrders = displaySettings.listSortOrders,
             )
         } else {
             emptyList()

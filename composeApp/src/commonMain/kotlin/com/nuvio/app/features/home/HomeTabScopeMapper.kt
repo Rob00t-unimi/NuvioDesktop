@@ -6,6 +6,8 @@ data class ScopedHomePrefs(
     val disabledKeys: Set<String> = emptySet(),
     val extraSections: List<HomeCatalogSection> = emptyList(),
     val customTitles: Map<String, String> = emptyMap(),
+    val heroSourceKeys: Set<String> = emptySet(),
+    val catalogSortOrders: Map<String, String> = emptyMap(),
 )
 
 internal fun HomeTabScope.matchesCatalogType(type: String?): Boolean {
@@ -22,15 +24,33 @@ internal fun HomeUiState.forTabScope(
     prefs: ScopedHomePrefs,
 ): HomeUiState {
     val orderIndex = prefs.orderKeys.withIndex().associate { it.value to it.index }
+    fun sortSectionItems(items: List<MetaPreview>, sortKey: String?): List<MetaPreview> =
+        when (sortKey?.trim()?.uppercase()) {
+            "IMDB_RATING_DESC" -> items.sortedByDescending {
+                it.imdbRating?.trim()?.replace(',', '.')?.toDoubleOrNull()?.takeIf(Double::isFinite) ?: Double.NEGATIVE_INFINITY
+            }
+            "RELEASED_DESC" -> items.sortedByDescending { it.releaseInfo?.trim()?.take(4)?.toIntOrNull() ?: Int.MIN_VALUE }
+            "RELEASED_ASC" -> items.sortedBy { it.releaseInfo?.trim()?.take(4)?.toIntOrNull() ?: Int.MAX_VALUE }
+            "TITLE_ASC" -> items.sortedBy { it.name.trim().lowercase() }
+            "TITLE_DESC" -> items.sortedByDescending { it.name.trim().lowercase() }
+            else -> items
+        }
+
     fun List<HomeCatalogSection>.applyUnifiedOrderAndAliases(): List<HomeCatalogSection> {
-        val renamed = map { section ->
+        val renamedAndSorted = map { section ->
             val alias = prefs.customTitles[section.key]?.takeIf { it.isNotBlank() }
-            if (alias != null) section.copy(title = alias) else section
+            val sortKey = prefs.catalogSortOrders[section.key]
+            val sortedItems = if (sortKey != null) sortSectionItems(section.items, sortKey) else section.items
+            if (alias != null || sortedItems !== section.items) {
+                section.copy(title = alias ?: section.title, items = sortedItems)
+            } else {
+                section
+            }
         }
         return if (prefs.orderKeys.isEmpty()) {
-            renamed
+            renamedAndSorted
         } else {
-            renamed.sortedBy { orderIndex[it.key] ?: Int.MAX_VALUE }
+            renamedAndSorted.sortedBy { orderIndex[it.key] ?: Int.MAX_VALUE }
         }
     }
 
@@ -57,12 +77,22 @@ internal fun HomeUiState.forTabScope(
     }.filter { it.items.isNotEmpty() }
     val orderedSections = (matchingSections + prefs.extraSections).applyUnifiedOrderAndAliases()
 
-    val filteredHeroItems = heroItems.filter { scope.matchesCatalogType(it.type) }
-        .ifEmpty {
-            orderedSections.flatMap { it.items }
-                .distinctBy { "${it.type}:${it.id}" }
-                .take(8)
-        }
+    val filteredHeroItems = if (prefs.heroSourceKeys.isNotEmpty()) {
+        orderedSections
+            .filter { it.key in prefs.heroSourceKeys }
+            .flatMap { it.items }
+            .distinctBy { "${it.type}:${it.id}" }
+            .take(10)
+    } else {
+        emptyList()
+    }.ifEmpty {
+        heroItems.filter { scope.matchesCatalogType(it.type) }
+            .ifEmpty {
+                orderedSections.flatMap { it.items }
+                    .distinctBy { "${it.type}:${it.id}" }
+                    .take(8)
+            }
+    }
 
     return copy(
         sections = orderedSections,

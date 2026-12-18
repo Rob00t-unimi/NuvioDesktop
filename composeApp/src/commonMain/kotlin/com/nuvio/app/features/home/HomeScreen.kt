@@ -215,11 +215,18 @@ fun HomeScreen(
                     )
                 }
         }
+        fun sortOrdersFor(scope: HomeTabScope): Map<String, String> {
+            val prefix = "${scope.name}:"
+            return homeSettingsUiState.scopedCatalogSortOrders.entries
+                .filter { it.key.startsWith(prefix) }
+                .associate { it.key.removePrefix(prefix) to it.value }
+        }
         when (tabScope) {
             HomeTabScope.HOME -> ScopedHomePrefs(
                 orderKeys = homeSettingsUiState.homeCatalogOrder,
                 extraSections = buildTraktExtraSections(homeSettingsUiState.homeTraktSectionKeys, filterByScope = false),
                 customTitles = mergedCustomTitles,
+                catalogSortOrders = sortOrdersFor(HomeTabScope.HOME),
             )
             HomeTabScope.MOVIES -> ScopedHomePrefs(
                 heroEnabled = homeSettingsUiState.moviesHeroEnabled,
@@ -227,6 +234,8 @@ fun HomeScreen(
                 disabledKeys = homeSettingsUiState.moviesDisabledCatalogKeys,
                 extraSections = buildTraktExtraSections(homeSettingsUiState.moviesTraktSectionKeys, filterByScope = true),
                 customTitles = mergedCustomTitles,
+                heroSourceKeys = homeSettingsUiState.moviesHeroSourceKeys,
+                catalogSortOrders = sortOrdersFor(HomeTabScope.MOVIES),
             )
             HomeTabScope.SERIES -> ScopedHomePrefs(
                 heroEnabled = homeSettingsUiState.seriesHeroEnabled,
@@ -234,6 +243,8 @@ fun HomeScreen(
                 disabledKeys = homeSettingsUiState.seriesDisabledCatalogKeys,
                 extraSections = buildTraktExtraSections(homeSettingsUiState.seriesTraktSectionKeys, filterByScope = true),
                 customTitles = mergedCustomTitles,
+                heroSourceKeys = homeSettingsUiState.seriesHeroSourceKeys,
+                catalogSortOrders = sortOrdersFor(HomeTabScope.SERIES),
             )
         }
     }
@@ -252,7 +263,15 @@ fun HomeScreen(
         }
     }
     val collections by CollectionRepository.collections.collectAsStateWithLifecycle()
-    val continueWatchingPreferences by ContinueWatchingPreferencesRepository.uiState.collectAsStateWithLifecycle()
+    val rawContinueWatchingPreferences by ContinueWatchingPreferencesRepository.uiState.collectAsStateWithLifecycle()
+    val scopedContinueWatchingEnabled = when (tabScope) {
+        HomeTabScope.HOME -> homeSettingsUiState.homeContinueWatchingEnabled
+        HomeTabScope.MOVIES -> homeSettingsUiState.moviesContinueWatchingEnabled
+        HomeTabScope.SERIES -> homeSettingsUiState.seriesContinueWatchingEnabled
+    }
+    val continueWatchingPreferences = remember(rawContinueWatchingPreferences, scopedContinueWatchingEnabled) {
+        if (scopedContinueWatchingEnabled) rawContinueWatchingPreferences else rawContinueWatchingPreferences.copy(isVisible = false)
+    }
     val watchedUiState by WatchedRepository.uiState.collectAsStateWithLifecycle()
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val watchProgressUiState by WatchProgressRepository.uiState.collectAsStateWithLifecycle()

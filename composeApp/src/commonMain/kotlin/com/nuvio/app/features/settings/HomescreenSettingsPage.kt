@@ -16,7 +16,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -141,6 +143,14 @@ internal fun LazyListScope.homescreenSettingsContent(
                     checked = repoState.homeTabEnabled,
                     isTablet = isTablet,
                     onCheckedChange = HomeCatalogSettingsRepository::setHomeTabEnabled,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Mostra Continua a guardare",
+                    description = "Mostra la riga Continua a guardare nella sezione Home",
+                    checked = repoState.homeContinueWatchingEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { HomeCatalogSettingsRepository.setScopedContinueWatchingEnabled(HomeTabScope.HOME, it) },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
@@ -376,6 +386,7 @@ internal fun LazyListScope.homescreenSettingsContent(
                         enabled = item.enabled,
                         isTrakt = false,
                         canReorder = item.canReorder && !item.isPinnedToTop,
+                        sortOrder = repoState.scopedCatalogSortOrders["${HomeTabScope.HOME.name}:${item.key}"].orEmpty(),
                     )
                 }
                 val traktRows = traktState.listTabs.map { tab ->
@@ -389,6 +400,7 @@ internal fun LazyListScope.homescreenSettingsContent(
                         enabled = tab.key in repoState.homeTraktSectionKeys,
                         isTrakt = true,
                         canReorder = true,
+                        sortOrder = repoState.scopedCatalogSortOrders["${HomeTabScope.HOME.name}:${tab.key}"].orEmpty(),
                     )
                 }
                 val all = baseRows + traktRows
@@ -416,6 +428,9 @@ internal fun LazyListScope.homescreenSettingsContent(
                     } else {
                         HomeCatalogSettingsRepository.setEnabled(row.key, checked)
                     }
+                },
+                onSortChange = { row, sortKey ->
+                    HomeCatalogSettingsRepository.setScopedCatalogSortOrder(HomeTabScope.HOME, row.key, sortKey)
                 },
             )
         }
@@ -476,12 +491,101 @@ internal fun LazyListScope.scopedHomescreenSettingsContent(
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
+                    title = "Mostra Continua a guardare",
+                    description = if (isMovies) {
+                        "Mostra i film in corso nella sezione Film"
+                    } else {
+                        "Mostra le serie in corso nella sezione Serie TV"
+                    },
+                    checked = if (isMovies) repoState.moviesContinueWatchingEnabled else repoState.seriesContinueWatchingEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled -> HomeCatalogSettingsRepository.setScopedContinueWatchingEnabled(scope, enabled) },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
                     title = stringResource(Res.string.settings_homescreen_show_hero),
                     description = stringResource(Res.string.settings_homescreen_show_hero_description),
                     checked = heroEnabled,
                     isTablet = isTablet,
                     onCheckedChange = { enabled -> HomeCatalogSettingsRepository.setScopedHeroEnabled(scope, enabled) },
                 )
+            }
+        }
+        val selectedHeroKeys = if (isMovies) repoState.moviesHeroSourceKeys else repoState.seriesHeroSourceKeys
+        val libraryDisplay by com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState.collectAsState()
+        val heroCandidates = remember(scopedCatalogs, traktItems, repoState, libraryDisplay) {
+            scopedCatalogs.map { c ->
+                val title = repoState.scopedCustomTitles[c.key]?.takeIf { it.isNotBlank() } ?: c.displayTitle
+                Triple(c.key, title, c.addonName)
+            } + traktItems.map { t ->
+                val title = repoState.scopedCustomTitles[t.key]?.takeIf { it.isNotBlank() }
+                    ?: libraryDisplay.traktListCustomNames[t.key]?.takeIf { it.isNotBlank() }
+                    ?: t.title
+                Triple(t.key, title, "Trakt")
+            }
+        }
+        if (heroEnabled && heroCandidates.isNotEmpty()) {
+            var expanded by remember(scope) { mutableStateOf(false) }
+            SettingsSection(
+                title = stringResource(Res.string.settings_homescreen_section_hero_sources),
+                isTablet = isTablet,
+            ) {
+                SettingsGroup(isTablet = isTablet) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .clickable { expanded = !expanded },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    Res.string.settings_homescreen_selected_count,
+                                    selectedHeroKeys.size,
+                                    HomeCatalogSettingsRepository.HERO_SOURCE_SELECTION_LIMIT,
+                                ),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = heroCandidates.filter { it.first in selectedHeroKeys }
+                                    .joinToString(separator = ", ") { it.second }
+                                    .ifBlank { "Automatico (dai cataloghi visibili)" },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    AnimatedVisibility(visible = expanded) {
+                        Column {
+                            SettingsGroupDivider(isTablet = isTablet)
+                            heroCandidates.forEachIndexed { idx, (key, title, subtitle) ->
+                                if (idx > 0) SettingsGroupDivider(isTablet = isTablet)
+                                val checked = key in selectedHeroKeys
+                                SettingsSwitchRow(
+                                    title = title,
+                                    description = subtitle.ifBlank { null },
+                                    checked = checked,
+                                    enabled = checked || selectedHeroKeys.size < HomeCatalogSettingsRepository.HERO_SOURCE_SELECTION_LIMIT,
+                                    isTablet = isTablet,
+                                    onCheckedChange = { enabled ->
+                                        HomeCatalogSettingsRepository.setScopedHeroSourceEnabled(scope, key, enabled)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -512,6 +616,7 @@ internal fun LazyListScope.scopedHomescreenSettingsContent(
                     enabled = catalog.key !in disabledKeys,
                     isTrakt = false,
                     canReorder = true,
+                    sortOrder = repoState.scopedCatalogSortOrders["${scope.name}:${catalog.key}"].orEmpty(),
                 )
             }
             val traktRows = traktState.listTabs.filter { tab ->
@@ -528,6 +633,7 @@ internal fun LazyListScope.scopedHomescreenSettingsContent(
                     enabled = tab.key in activeTraktKeys,
                     isTrakt = true,
                     canReorder = true,
+                    sortOrder = repoState.scopedCatalogSortOrders["${scope.name}:${tab.key}"].orEmpty(),
                 )
             }
             val all = catalogRows + traktRows
@@ -555,6 +661,9 @@ internal fun LazyListScope.scopedHomescreenSettingsContent(
                     } else {
                         HomeCatalogSettingsRepository.toggleScopedDisabledCatalogKey(scope, row.key)
                     }
+                },
+                onSortChange = { row, sortKey ->
+                    HomeCatalogSettingsRepository.setScopedCatalogSortOrder(scope, row.key, sortKey)
                 },
             )
         }
@@ -616,6 +725,7 @@ internal fun LazyListScope.libraryLayoutSettingsContent(
                         isTrakt = true,
                         canReorder = true,
                         canRemove = isImported,
+                        sortOrder = libraryDisplay.listSortOrders[tab.key].orEmpty(),
                     )
                 }
         }
@@ -658,6 +768,10 @@ internal fun LazyListScope.libraryLayoutSettingsContent(
                         com.nuvio.app.features.library.LibraryDisplaySettingsRepository.removeImportedTraktList(spec)
                         coroutineScope.launch { com.nuvio.app.features.trakt.TraktLibraryRepository.refreshNow() }
                     },
+                    onSortChange = { row, sortKey ->
+                        com.nuvio.app.features.library.LibraryDisplaySettingsRepository.setListSortOrder(row.key, sortKey)
+                    },
+                    includeLibraryAddedSort = true,
                 )
             }
         }
@@ -716,9 +830,21 @@ private data class UnifiedLayoutRowItem(
     val isTrakt: Boolean,
     val canReorder: Boolean = true,
     val canRemove: Boolean = false,
+    val sortOrder: String = "",
 ) {
     val displayTitle: String
         get() = customTitle.ifBlank { defaultTitle }
+}
+
+private fun catalogSortOrderLabel(sortOrder: String): String = when (sortOrder.trim().uppercase()) {
+    "IMDB_RATING_DESC" -> "Voto IMDb"
+    "ADDED_DESC" -> "Aggiunti di recente"
+    "ADDED_ASC" -> "Aggiunti per primi"
+    "RELEASED_DESC" -> "Anno (più recenti)"
+    "RELEASED_ASC" -> "Anno (meno recenti)"
+    "TITLE_ASC" -> "Titolo A–Z"
+    "TITLE_DESC" -> "Titolo Z–A"
+    else -> "Predefinito (originale)"
 }
 
 private fun parseTraktPublicListInput(input: String): String? {
@@ -743,8 +869,11 @@ private fun UnifiedLayoutCatalogGroup(
     onRename: (UnifiedLayoutRowItem, String) -> Unit,
     onToggle: (UnifiedLayoutRowItem, Boolean) -> Unit,
     onRemove: ((UnifiedLayoutRowItem) -> Unit)? = null,
+    onSortChange: ((UnifiedLayoutRowItem, String) -> Unit)? = null,
+    includeLibraryAddedSort: Boolean = false,
 ) {
     var editingRow by remember { mutableStateOf<UnifiedLayoutRowItem?>(null) }
+    var sortingRow by remember { mutableStateOf<UnifiedLayoutRowItem?>(null) }
 
     SettingsGroup(isTablet = isTablet) {
         rows.forEachIndexed { index, row ->
@@ -770,6 +899,10 @@ private fun UnifiedLayoutCatalogGroup(
                             if (isNotEmpty()) append(" • ")
                             append(row.defaultTitle)
                         }
+                        if (row.sortOrder.isNotBlank() && row.sortOrder != "DEFAULT") {
+                            if (isNotEmpty()) append(" • ")
+                            append(catalogSortOrderLabel(row.sortOrder))
+                        }
                     }
                     if (subtitleText.isNotBlank()) {
                         Text(
@@ -778,6 +911,20 @@ private fun UnifiedLayoutCatalogGroup(
                             color = MaterialTheme.nuvio.colors.textMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (onSortChange != null) {
+                    val hasCustomSort = row.sortOrder.isNotBlank() && row.sortOrder != "DEFAULT"
+                    IconButton(
+                        onClick = { sortingRow = row },
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Sort,
+                            contentDescription = "Ordinamento",
+                            tint = if (hasCustomSort) MaterialTheme.colorScheme.primary else MaterialTheme.nuvio.colors.textSecondary,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -872,6 +1019,64 @@ private fun UnifiedLayoutCatalogGroup(
                     TextButton(onClick = { editingRow = null }) {
                         Text("Annulla")
                     }
+                }
+            },
+        )
+    }
+
+    sortingRow?.let { target ->
+        val options = buildList {
+            add("DEFAULT")
+            if (includeLibraryAddedSort) {
+                add("ADDED_DESC")
+                add("ADDED_ASC")
+            }
+            add("IMDB_RATING_DESC")
+            add("RELEASED_DESC")
+            add("RELEASED_ASC")
+            add("TITLE_ASC")
+            add("TITLE_DESC")
+        }
+        val current = target.sortOrder.ifBlank { "DEFAULT" }
+        AlertDialog(
+            onDismissRequest = { sortingRow = null },
+            title = { Text("Ordinamento • ${target.displayTitle}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    options.forEach { opt ->
+                        val selected = opt == current
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onSortChange?.invoke(target, opt)
+                                    sortingRow = null
+                                }
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = catalogSortOrderLabel(opt),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.nuvio.colors.textPrimary,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { sortingRow = null }) {
+                    Text("Chiudi")
                 }
             },
         )

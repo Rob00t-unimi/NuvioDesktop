@@ -55,6 +55,12 @@ data class HomeCatalogSettingsUiState(
     val navTabOrder: List<String> = emptyList(),
     val moviesHeroEnabled: Boolean = true,
     val seriesHeroEnabled: Boolean = true,
+    val homeContinueWatchingEnabled: Boolean = true,
+    val moviesContinueWatchingEnabled: Boolean = true,
+    val seriesContinueWatchingEnabled: Boolean = true,
+    val moviesHeroSourceKeys: Set<String> = emptySet(),
+    val seriesHeroSourceKeys: Set<String> = emptySet(),
+    val scopedCatalogSortOrders: Map<String, String> = emptyMap(),
     val moviesDisabledCatalogKeys: Set<String> = emptySet(),
     val seriesDisabledCatalogKeys: Set<String> = emptySet(),
     val homeCatalogOrder: List<String> = emptyList(),
@@ -127,6 +133,12 @@ private data class StoredHomeCatalogSettingsPayload(
     val navTabOrder: List<String> = emptyList(),
     val moviesHeroEnabled: Boolean = true,
     val seriesHeroEnabled: Boolean = true,
+    val homeContinueWatchingEnabled: Boolean = true,
+    val moviesContinueWatchingEnabled: Boolean = true,
+    val seriesContinueWatchingEnabled: Boolean = true,
+    val moviesHeroSourceKeys: Set<String> = emptySet(),
+    val seriesHeroSourceKeys: Set<String> = emptySet(),
+    val scopedCatalogSortOrders: Map<String, String> = emptyMap(),
     val moviesDisabledCatalogKeys: Set<String> = emptySet(),
     val seriesDisabledCatalogKeys: Set<String> = emptySet(),
     val homeCatalogOrder: List<String> = emptyList(),
@@ -182,6 +194,12 @@ object HomeCatalogSettingsRepository {
     private var navTabOrder: List<String> = emptyList()
     private var moviesHeroEnabled = true
     private var seriesHeroEnabled = true
+    private var homeContinueWatchingEnabled = true
+    private var moviesContinueWatchingEnabled = true
+    private var seriesContinueWatchingEnabled = true
+    private var moviesHeroSourceKeys: Set<String> = emptySet()
+    private var seriesHeroSourceKeys: Set<String> = emptySet()
+    private var scopedCatalogSortOrders: Map<String, String> = emptyMap()
     private var moviesDisabledCatalogKeys: Set<String> = emptySet()
     private var seriesDisabledCatalogKeys: Set<String> = emptySet()
     private var homeCatalogOrder: List<String> = emptyList()
@@ -207,6 +225,12 @@ object HomeCatalogSettingsRepository {
         navTabOrder = emptyList()
         moviesHeroEnabled = true
         seriesHeroEnabled = true
+        homeContinueWatchingEnabled = true
+        moviesContinueWatchingEnabled = true
+        seriesContinueWatchingEnabled = true
+        moviesHeroSourceKeys = emptySet()
+        seriesHeroSourceKeys = emptySet()
+        scopedCatalogSortOrders = emptyMap()
         moviesDisabledCatalogKeys = emptySet()
         seriesDisabledCatalogKeys = emptySet()
         homeCatalogOrder = emptyList()
@@ -244,6 +268,12 @@ object HomeCatalogSettingsRepository {
         navTabOrder = emptyList()
         moviesHeroEnabled = true
         seriesHeroEnabled = true
+        homeContinueWatchingEnabled = true
+        moviesContinueWatchingEnabled = true
+        seriesContinueWatchingEnabled = true
+        moviesHeroSourceKeys = emptySet()
+        seriesHeroSourceKeys = emptySet()
+        scopedCatalogSortOrders = emptyMap()
         moviesDisabledCatalogKeys = emptySet()
         seriesDisabledCatalogKeys = emptySet()
         homeCatalogOrder = emptyList()
@@ -464,6 +494,56 @@ object HomeCatalogSettingsRepository {
         }
     }
 
+    fun setScopedContinueWatchingEnabled(scope: HomeTabScope, enabled: Boolean) {
+        ensureLoaded()
+        val changed = when (scope) {
+            HomeTabScope.HOME -> (homeContinueWatchingEnabled != enabled).also { if (it) homeContinueWatchingEnabled = enabled }
+            HomeTabScope.MOVIES -> (moviesContinueWatchingEnabled != enabled).also { if (it) moviesContinueWatchingEnabled = enabled }
+            HomeTabScope.SERIES -> (seriesContinueWatchingEnabled != enabled).also { if (it) seriesContinueWatchingEnabled = enabled }
+        }
+        if (!changed) return
+        publish()
+        persist()
+        HomeCatalogSettingsSyncService.triggerPush()
+    }
+
+    fun setScopedHeroSourceEnabled(scope: HomeTabScope, key: String, enabled: Boolean) {
+        ensureLoaded()
+        if (scope == HomeTabScope.HOME) {
+            setHeroSourceEnabled(key, enabled)
+            return
+        }
+        val current = if (scope == HomeTabScope.MOVIES) moviesHeroSourceKeys else seriesHeroSourceKeys
+        val updated = if (!enabled) {
+            current - key
+        } else if (key in current || current.size >= HERO_SOURCE_SELECTION_LIMIT) {
+            current
+        } else {
+            current + key
+        }
+        if (updated == current) return
+        if (scope == HomeTabScope.MOVIES) moviesHeroSourceKeys = updated else seriesHeroSourceKeys = updated
+        publish()
+        persist()
+        HomeCatalogSettingsSyncService.triggerPush()
+    }
+
+    fun setScopedCatalogSortOrder(scope: HomeTabScope, catalogKey: String, sortOrder: String) {
+        ensureLoaded()
+        val mapKey = "${scope.name}:$catalogKey"
+        val normalized = sortOrder.trim().uppercase()
+        val updated = if (normalized.isEmpty() || normalized == "DEFAULT") {
+            scopedCatalogSortOrders - mapKey
+        } else {
+            scopedCatalogSortOrders + (mapKey to normalized)
+        }
+        if (updated == scopedCatalogSortOrders) return
+        scopedCatalogSortOrders = updated
+        publish()
+        persist()
+        HomeCatalogSettingsSyncService.triggerPush()
+    }
+
     fun setScopedHeroEnabled(scope: HomeTabScope, enabled: Boolean) {
         ensureLoaded()
         when (scope) {
@@ -592,6 +672,12 @@ object HomeCatalogSettingsRepository {
         navTabOrder = emptyList()
         moviesHeroEnabled = true
         seriesHeroEnabled = true
+        homeContinueWatchingEnabled = true
+        moviesContinueWatchingEnabled = true
+        seriesContinueWatchingEnabled = true
+        moviesHeroSourceKeys = emptySet()
+        seriesHeroSourceKeys = emptySet()
+        scopedCatalogSortOrders = emptyMap()
         moviesDisabledCatalogKeys = emptySet()
         seriesDisabledCatalogKeys = emptySet()
         homeCatalogOrder = emptyList()
@@ -684,6 +770,12 @@ object HomeCatalogSettingsRepository {
             navTabOrder = parsedPayload.navTabOrder
             moviesHeroEnabled = parsedPayload.moviesHeroEnabled
             seriesHeroEnabled = parsedPayload.seriesHeroEnabled
+            homeContinueWatchingEnabled = parsedPayload.homeContinueWatchingEnabled
+            moviesContinueWatchingEnabled = parsedPayload.moviesContinueWatchingEnabled
+            seriesContinueWatchingEnabled = parsedPayload.seriesContinueWatchingEnabled
+            moviesHeroSourceKeys = parsedPayload.moviesHeroSourceKeys
+            seriesHeroSourceKeys = parsedPayload.seriesHeroSourceKeys
+            scopedCatalogSortOrders = parsedPayload.scopedCatalogSortOrders
             moviesDisabledCatalogKeys = parsedPayload.moviesDisabledCatalogKeys
             seriesDisabledCatalogKeys = parsedPayload.seriesDisabledCatalogKeys
             homeCatalogOrder = parsedPayload.homeCatalogOrder
@@ -819,6 +911,12 @@ object HomeCatalogSettingsRepository {
             navTabOrder = navTabOrder,
             moviesHeroEnabled = moviesHeroEnabled,
             seriesHeroEnabled = seriesHeroEnabled,
+            homeContinueWatchingEnabled = homeContinueWatchingEnabled,
+            moviesContinueWatchingEnabled = moviesContinueWatchingEnabled,
+            seriesContinueWatchingEnabled = seriesContinueWatchingEnabled,
+            moviesHeroSourceKeys = moviesHeroSourceKeys,
+            seriesHeroSourceKeys = seriesHeroSourceKeys,
+            scopedCatalogSortOrders = scopedCatalogSortOrders,
             moviesDisabledCatalogKeys = moviesDisabledCatalogKeys,
             seriesDisabledCatalogKeys = seriesDisabledCatalogKeys,
             homeCatalogOrder = homeCatalogOrder,
@@ -848,6 +946,12 @@ object HomeCatalogSettingsRepository {
                 navTabOrder = navTabOrder,
                 moviesHeroEnabled = moviesHeroEnabled,
                 seriesHeroEnabled = seriesHeroEnabled,
+                homeContinueWatchingEnabled = homeContinueWatchingEnabled,
+                moviesContinueWatchingEnabled = moviesContinueWatchingEnabled,
+                seriesContinueWatchingEnabled = seriesContinueWatchingEnabled,
+                moviesHeroSourceKeys = moviesHeroSourceKeys,
+                seriesHeroSourceKeys = seriesHeroSourceKeys,
+                scopedCatalogSortOrders = scopedCatalogSortOrders,
                 moviesDisabledCatalogKeys = moviesDisabledCatalogKeys,
                 seriesDisabledCatalogKeys = seriesDisabledCatalogKeys,
                 homeCatalogOrder = homeCatalogOrder,
@@ -968,6 +1072,12 @@ object HomeCatalogSettingsRepository {
             seriesTabEnabled = seriesTabEnabled,
             moviesHeroEnabled = moviesHeroEnabled,
             seriesHeroEnabled = seriesHeroEnabled,
+            homeContinueWatchingEnabled = homeContinueWatchingEnabled,
+            moviesContinueWatchingEnabled = moviesContinueWatchingEnabled,
+            seriesContinueWatchingEnabled = seriesContinueWatchingEnabled,
+            moviesHeroSourceKeys = moviesHeroSourceKeys,
+            seriesHeroSourceKeys = seriesHeroSourceKeys,
+            scopedCatalogSortOrders = scopedCatalogSortOrders,
             navTabOrder = navTabOrder,
             homeCatalogOrder = homeCatalogOrder,
             moviesCatalogOrder = moviesCatalogOrder,
@@ -994,6 +1104,12 @@ object HomeCatalogSettingsRepository {
         seriesTabEnabled = payload.seriesTabEnabled
         moviesHeroEnabled = payload.moviesHeroEnabled
         seriesHeroEnabled = payload.seriesHeroEnabled
+        homeContinueWatchingEnabled = payload.homeContinueWatchingEnabled
+        moviesContinueWatchingEnabled = payload.moviesContinueWatchingEnabled
+        seriesContinueWatchingEnabled = payload.seriesContinueWatchingEnabled
+        moviesHeroSourceKeys = payload.moviesHeroSourceKeys
+        seriesHeroSourceKeys = payload.seriesHeroSourceKeys
+        scopedCatalogSortOrders = payload.scopedCatalogSortOrders
         navTabOrder = payload.navTabOrder
         homeCatalogOrder = payload.homeCatalogOrder
         moviesCatalogOrder = payload.moviesCatalogOrder

@@ -41,6 +41,7 @@ data class LibraryDisplaySettingsUiState(
     val traktListOrder: List<String> = emptyList(),
     val traktListCustomNames: Map<String, String> = emptyMap(),
     val groupMoviesByCollection: Boolean = false,
+    val listSortOrders: Map<String, String> = emptyMap(),
 )
 
 object LibraryDisplaySettingsRepository {
@@ -155,6 +156,21 @@ object LibraryDisplaySettingsRepository {
         com.nuvio.app.features.home.HomeCatalogSettingsSyncService.triggerPush()
     }
 
+    fun setListSortOrder(listKey: String, sortOrder: String) {
+        ensureLoaded()
+        val normalized = sortOrder.trim().uppercase()
+        val current = _uiState.value.listSortOrders
+        val updated = if (normalized.isEmpty() || normalized == "DEFAULT") {
+            current - listKey
+        } else {
+            current + (listKey to normalized)
+        }
+        if (updated == current) return
+        _uiState.value = _uiState.value.copy(listSortOrders = updated)
+        persist()
+        com.nuvio.app.features.home.HomeCatalogSettingsSyncService.triggerPush()
+    }
+
     fun toCustomSyncPayload(): com.nuvio.app.features.home.SyncLibraryDisplayCustomPayload {
         ensureLoaded()
         val s = _uiState.value
@@ -165,6 +181,7 @@ object LibraryDisplaySettingsRepository {
             traktListOrder = s.traktListOrder,
             traktListCustomNames = s.traktListCustomNames,
             groupMoviesByCollection = s.groupMoviesByCollection,
+            listSortOrders = s.listSortOrders,
         )
     }
 
@@ -182,6 +199,7 @@ object LibraryDisplaySettingsRepository {
             traktListOrder = payload.traktListOrder,
             traktListCustomNames = payload.traktListCustomNames,
             groupMoviesByCollection = payload.groupMoviesByCollection,
+            listSortOrders = payload.listSortOrders,
         )
         if (updated == current) return
         _uiState.value = updated
@@ -298,9 +316,14 @@ internal fun sortLibrarySections(
     selected: LibrarySortOption,
     sourceMode: LibrarySourceMode,
     providerOrders: Map<String, Map<String, Int>> = emptyMap(),
+    perListSortOrders: Map<String, String> = emptyMap(),
 ): List<LibrarySection> =
     sections.map { section ->
-        section.copy(items = sortLibraryItems(section.items, selected, sourceMode, section.type, providerOrders[section.type]))
+        val override = perListSortOrders[section.type]
+            ?.let { name -> LibrarySortOption.entries.firstOrNull { it.name == name } }
+            ?.takeIf { it != LibrarySortOption.DEFAULT }
+        val effectiveSort = override ?: selected
+        section.copy(items = sortLibraryItems(section.items, effectiveSort, sourceMode, section.type, providerOrders[section.type]))
     }
 
 internal fun buildLibraryVerticalProjection(
@@ -425,6 +448,7 @@ internal fun encodeLibraryDisplaySettings(state: LibraryDisplaySettingsUiState):
             traktListOrder = state.traktListOrder,
             traktListCustomNames = state.traktListCustomNames,
             groupMoviesByCollection = state.groupMoviesByCollection,
+            listSortOrders = state.listSortOrders,
         ),
     )
 
@@ -450,6 +474,7 @@ internal fun decodeLibraryDisplaySettings(payload: String?): LibraryDisplaySetti
         traktListOrder = stored?.traktListOrder.orEmpty(),
         traktListCustomNames = stored?.traktListCustomNames.orEmpty(),
         groupMoviesByCollection = stored?.groupMoviesByCollection ?: false,
+        listSortOrders = stored?.listSortOrders.orEmpty(),
     )
 }
 
@@ -494,6 +519,7 @@ private data class StoredLibraryDisplaySettings(
     @SerialName("trakt_list_order") val traktListOrder: List<String> = emptyList(),
     @SerialName("trakt_list_custom_names") val traktListCustomNames: Map<String, String> = emptyMap(),
     @SerialName("group_movies_by_collection") val groupMoviesByCollection: Boolean = false,
+    @SerialName("list_sort_orders") val listSortOrders: Map<String, String> = emptyMap(),
 )
 
 private fun libraryImdbRating(item: LibraryItem): Double? =

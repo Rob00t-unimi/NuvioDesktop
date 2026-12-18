@@ -45,6 +45,7 @@ data class SyncLibraryDisplayCustomPayload(
     @SerialName("trakt_list_order") val traktListOrder: List<String> = emptyList(),
     @SerialName("trakt_list_custom_names") val traktListCustomNames: Map<String, String> = emptyMap(),
     @SerialName("group_movies_by_collection") val groupMoviesByCollection: Boolean = false,
+    @SerialName("list_sort_orders") val listSortOrders: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -58,6 +59,12 @@ data class SyncHomeCatalogPayload(
     @SerialName("series_tab_enabled") val seriesTabEnabled: Boolean = false,
     @SerialName("movies_hero_enabled") val moviesHeroEnabled: Boolean = true,
     @SerialName("series_hero_enabled") val seriesHeroEnabled: Boolean = true,
+    @SerialName("home_continue_watching_enabled") val homeContinueWatchingEnabled: Boolean = true,
+    @SerialName("movies_continue_watching_enabled") val moviesContinueWatchingEnabled: Boolean = true,
+    @SerialName("series_continue_watching_enabled") val seriesContinueWatchingEnabled: Boolean = true,
+    @SerialName("movies_hero_source_keys") val moviesHeroSourceKeys: Set<String> = emptySet(),
+    @SerialName("series_hero_source_keys") val seriesHeroSourceKeys: Set<String> = emptySet(),
+    @SerialName("scoped_catalog_sort_orders") val scopedCatalogSortOrders: Map<String, String> = emptyMap(),
     @SerialName("nav_tab_order") val navTabOrder: List<String> = emptyList(),
     @SerialName("home_catalog_order") val homeCatalogOrder: List<String> = emptyList(),
     @SerialName("movies_catalog_order") val moviesCatalogOrder: List<String> = emptyList(),
