@@ -832,34 +832,54 @@ internal fun DesktopHoverSidebar(
                 label = "desktop_sidebar_nav_offset",
             )
 
-            Box(
+            Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = profileTopPadding)
-                    .fillMaxWidth()
-                    .height(DesktopSidebarItemHeight)
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { onProfileStackVisibleChange(!profileStackVisible) },
-                    )
-                    .controllerFocusable(
-                        id = "sidebar_profile_trigger",
-                        zone = ControllerFocusZone.Navigation,
-                        shape = RoundedCornerShape(12.dp),
-                        cornerRadius = 12.dp,
-                        selectLabel = activeProfileName,
-                        onSelect = { onProfileStackVisibleChange(!profileStackVisible) },
-                    ),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                DesktopSidebarProfileTrigger(
-                    profile = activeProfile,
-                    avatars = avatars,
-                    label = activeProfileName,
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(DesktopSidebarItemHeight)
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onProfileStackVisibleChange(!profileStackVisible) },
+                        )
+                        .controllerFocusable(
+                            id = "sidebar_profile_trigger",
+                            zone = ControllerFocusZone.Navigation,
+                            shape = RoundedCornerShape(12.dp),
+                            cornerRadius = 12.dp,
+                            selectLabel = activeProfileName,
+                            onSelect = { onProfileStackVisibleChange(!profileStackVisible) },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    DesktopSidebarProfileTrigger(
+                        profile = activeProfile,
+                        avatars = avatars,
+                        label = activeProfileName,
+                        expanded = sidebarExpanded,
+                    )
+                }
+                DesktopSidebarItem(
+                    id = "sidebar_settings",
+                    label = stringResource(Res.string.compose_settings_page_root),
+                    selected = selectedTab == AppScreenTab.Settings,
                     expanded = sidebarExpanded,
-                )
+                    onClick = { selectTab(AppScreenTab.Settings) },
+                ) { color ->
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = stringResource(Res.string.compose_settings_page_root),
+                        modifier = Modifier.size(DesktopSidebarIconSize),
+                        tint = color,
+                    )
+                }
             }
 
             if (profileStackVisible) {
@@ -883,7 +903,9 @@ internal fun DesktopHoverSidebar(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val sidebarHomeSettings by HomeCatalogSettingsRepository.uiState.collectAsState()
-                orderedVisibleNavTabs(sidebarHomeSettings).forEach { navTab ->
+                orderedVisibleNavTabs(sidebarHomeSettings)
+                    .filter { it != AppScreenTab.Settings }
+                    .forEach { navTab ->
                     when (navTab) {
                         AppScreenTab.Home -> DesktopSidebarItem(
                             id = "sidebar_home",

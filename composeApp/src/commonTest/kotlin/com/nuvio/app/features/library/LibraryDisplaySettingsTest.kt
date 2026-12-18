@@ -54,6 +54,7 @@ class LibraryDisplaySettingsTest {
             LibrarySortOption.ADDED_ASC to listOf("bravo", "alpha", "zulu"),
             LibrarySortOption.RELEASED_DESC to listOf("alpha", "bravo", "zulu"),
             LibrarySortOption.RELEASED_ASC to listOf("zulu", "bravo", "alpha"),
+            LibrarySortOption.IMDB_RATING_DESC to listOf("zulu", "alpha", "bravo"),
             LibrarySortOption.TITLE_ASC to listOf("alpha", "bravo", "zulu"),
             LibrarySortOption.TITLE_DESC to listOf("zulu", "bravo", "alpha"),
         )

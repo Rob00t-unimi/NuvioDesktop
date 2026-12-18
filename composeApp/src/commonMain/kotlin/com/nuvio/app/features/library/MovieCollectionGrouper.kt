@@ -137,6 +137,8 @@ internal object MovieCollectionGrouper {
                     posterUrl = summary.posterUrl ?: sagaItems.firstOrNull { !it.poster.isNullOrBlank() }?.poster,
                     items = sagaItems,
                 )
+                val ratings = sagaItems.mapNotNull { it.imdbRating?.trim()?.replace(',', '.')?.toDoubleOrNull()?.takeIf(Double::isFinite) }
+                val avgRating = if (ratings.isNotEmpty()) ((ratings.average() * 10.0).toInt() / 10.0).toString() else item.imdbRating
                 resultItems.add(
                     item.copy(
                         id = syntheticKey,
@@ -144,6 +146,7 @@ internal object MovieCollectionGrouper {
                         poster = summary.posterUrl ?: sagaItems.firstOrNull { !it.poster.isNullOrBlank() }?.poster ?: item.poster,
                         rawPosterUrl = summary.posterUrl ?: item.rawPosterUrl,
                         releaseInfo = "${sagaItems.size} film",
+                        imdbRating = avgRating,
                         description = sagaItems.joinToString(separator = " • ") { it.name },
                     )
                 )

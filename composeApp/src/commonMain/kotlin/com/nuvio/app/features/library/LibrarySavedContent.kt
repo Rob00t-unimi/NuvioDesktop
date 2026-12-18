@@ -253,6 +253,7 @@ private fun librarySortOptionLabel(option: LibrarySortOption): String =
         LibrarySortOption.ADDED_ASC -> stringResource(Res.string.library_sort_added_asc)
         LibrarySortOption.RELEASED_DESC -> stringResource(Res.string.library_sort_released_desc)
         LibrarySortOption.RELEASED_ASC -> stringResource(Res.string.library_sort_released_asc)
+        LibrarySortOption.IMDB_RATING_DESC -> "Voto IMDb"
         LibrarySortOption.TITLE_ASC -> stringResource(Res.string.library_sort_title_asc)
         LibrarySortOption.TITLE_DESC -> stringResource(Res.string.library_sort_title_desc)
     }

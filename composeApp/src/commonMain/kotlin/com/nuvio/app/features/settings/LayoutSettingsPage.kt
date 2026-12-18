@@ -172,7 +172,7 @@ internal fun LazyListScope.layoutSettingsContent(
     item {
         val homeSettings by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
         val orderedTabs = remember(homeSettings.navTabOrder) {
-            orderedAllNavTabs(homeSettings.navTabOrder)
+            orderedAllNavTabs(homeSettings.navTabOrder).filter { it != AppScreenTab.Settings }
         }
         val orderedNames = remember(orderedTabs) { orderedTabs.map { it.name } }
         SettingsSection(

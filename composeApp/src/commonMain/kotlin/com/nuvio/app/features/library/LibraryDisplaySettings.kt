@@ -20,6 +20,7 @@ enum class LibrarySortOption {
     ADDED_ASC,
     RELEASED_DESC,
     RELEASED_ASC,
+    IMDB_RATING_DESC,
     TITLE_ASC,
     TITLE_DESC,
 }
@@ -236,6 +237,12 @@ internal fun sortLibraryItems(
                     .thenBy { libraryTitleTieBreakKey(it) }
                     .thenBy { it.id },
         )
+        LibrarySortOption.IMDB_RATING_DESC -> items.sortedWith(
+            compareByDescending<LibraryItem> { libraryImdbRating(it) ?: Double.NEGATIVE_INFINITY }
+                .thenByDescending { it.savedAtEpochMs }
+                .thenBy { libraryTitleTieBreakKey(it) }
+                .thenBy { it.id },
+        )
         LibrarySortOption.TITLE_ASC -> items.sortedWith(
             compareBy<LibraryItem> { libraryTitleSortKey(it) }
                 .thenBy { it.id },
@@ -448,6 +455,9 @@ private data class StoredLibraryDisplaySettings(
     @SerialName("trakt_list_custom_names") val traktListCustomNames: Map<String, String> = emptyMap(),
     @SerialName("group_movies_by_collection") val groupMoviesByCollection: Boolean = false,
 )
+
+private fun libraryImdbRating(item: LibraryItem): Double? =
+    item.imdbRating?.trim()?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it.isFinite() }
 
 private fun libraryProviderOrderComparator(ranks: Map<String, Int>): Comparator<LibraryItem> =
     compareBy<LibraryItem> { ranks[libraryDisplayItemKey(it)] ?: Int.MAX_VALUE }.thenBy { it.id }
