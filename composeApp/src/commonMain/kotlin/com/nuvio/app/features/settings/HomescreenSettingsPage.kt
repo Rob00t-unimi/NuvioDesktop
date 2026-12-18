@@ -134,6 +134,15 @@ internal fun LazyListScope.homescreenSettingsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                val repoState by HomeCatalogSettingsRepository.uiState.collectAsState()
+                SettingsSwitchRow(
+                    title = "Mostra scheda Home",
+                    description = "Mostra o nascondi la sezione Home nel menu di navigazione",
+                    checked = repoState.homeTabEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = HomeCatalogSettingsRepository::setHomeTabEnabled,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_homescreen_show_hero),
                     description = stringResource(Res.string.settings_homescreen_show_hero_description),

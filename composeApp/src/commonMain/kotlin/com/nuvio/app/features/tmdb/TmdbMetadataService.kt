@@ -1214,11 +1214,15 @@ object TmdbMetadataService {
         val posterUrl: String?,
     )
 
+    private val movieCollectionCacheMutex = Mutex()
     private val movieCollectionSummaryCache = mutableMapOf<Int, MovieCollectionSummary?>()
 
     internal suspend fun fetchMovieCollectionSummary(movieId: Int): MovieCollectionSummary? {
-        movieCollectionSummaryCache[movieId]?.let { return it }
-        if (movieCollectionSummaryCache.containsKey(movieId)) return null
+        movieCollectionCacheMutex.withLock {
+            if (movieCollectionSummaryCache.containsKey(movieId)) {
+                return movieCollectionSummaryCache[movieId]
+            }
+        }
         val details = fetch<TmdbMovieCollectionLookupResponse>(
             endpoint = "movie/$movieId",
             query = mapOf("language" to TmdbSettingsRepository.snapshot().language.ifBlank { "it-IT" }),
@@ -1233,7 +1237,9 @@ object TmdbMetadataService {
         } else {
             null
         }
-        movieCollectionSummaryCache[movieId] = summary
+        movieCollectionCacheMutex.withLock {
+            movieCollectionSummaryCache[movieId] = summary
+        }
         return summary
     }
 

@@ -129,58 +129,52 @@ internal fun MainTabsDestination(
         }
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
         val tabsHomeSettings by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
+        val visibleNavTabs = remember(tabsHomeSettings.homeTabEnabled, tabsHomeSettings.moviesTabEnabled, tabsHomeSettings.seriesTabEnabled, tabsHomeSettings.navTabOrder) {
+            orderedVisibleNavTabs(tabsHomeSettings)
+        }
+        LaunchedEffect(selectedTab, visibleNavTabs) {
+            if (selectedTab !in visibleNavTabs && visibleNavTabs.isNotEmpty()) {
+                onTabSelected(visibleNavTabs.first())
+            }
+        }
         var isTopProfileSwitcherOpen by remember { mutableStateOf(false) }
         val needsFloatingNavigationItems = useDesktopTopBar ||
             (isTabletLayout && !useNativeBottomTabs && !isDesktop) ||
             (!isDesktop && !isTabletLayout && !useNativeBottomTabs && navBarStyleSetting != NavBarStyle.CLASSIC)
         val floatingNavigationItems = if (needsFloatingNavigationItems) {
-            buildList {
-                add(
-                    FloatingNavigationItem(
+            visibleNavTabs.map { navTab ->
+                when (navTab) {
+                    AppScreenTab.Home -> FloatingNavigationItem(
                         selected = selectedTab == AppScreenTab.Home,
                         onClick = { onTabSelected(AppScreenTab.Home) },
                         icon = Icons.Filled.Home,
                         label = stringResource(Res.string.compose_nav_home),
                     )
-                )
-                if (tabsHomeSettings.moviesTabEnabled) {
-                    add(
-                        FloatingNavigationItem(
-                            selected = selectedTab == AppScreenTab.Movies,
-                            onClick = { onTabSelected(AppScreenTab.Movies) },
-                            icon = Icons.Filled.Movie,
-                            label = stringResource(Res.string.compose_nav_movies),
-                        )
+                    AppScreenTab.Movies -> FloatingNavigationItem(
+                        selected = selectedTab == AppScreenTab.Movies,
+                        onClick = { onTabSelected(AppScreenTab.Movies) },
+                        icon = Icons.Filled.Movie,
+                        label = stringResource(Res.string.compose_nav_movies),
                     )
-                }
-                if (tabsHomeSettings.seriesTabEnabled) {
-                    add(
-                        FloatingNavigationItem(
-                            selected = selectedTab == AppScreenTab.Series,
-                            onClick = { onTabSelected(AppScreenTab.Series) },
-                            icon = Icons.Filled.Tv,
-                            label = stringResource(Res.string.compose_nav_series),
-                        )
+                    AppScreenTab.Series -> FloatingNavigationItem(
+                        selected = selectedTab == AppScreenTab.Series,
+                        onClick = { onTabSelected(AppScreenTab.Series) },
+                        icon = Icons.Filled.Tv,
+                        label = stringResource(Res.string.compose_nav_series),
                     )
-                }
-                add(
-                    FloatingNavigationItem(
+                    AppScreenTab.Search -> FloatingNavigationItem(
                         selected = selectedTab == AppScreenTab.Search,
                         onClick = { onTabSelected(AppScreenTab.Search) },
                         drawable = Res.drawable.sidebar_search,
                         label = stringResource(Res.string.compose_nav_search),
                     )
-                )
-                add(
-                    FloatingNavigationItem(
+                    AppScreenTab.Library -> FloatingNavigationItem(
                         selected = selectedTab == AppScreenTab.Library,
                         onClick = { onTabSelected(AppScreenTab.Library) },
                         drawable = Res.drawable.sidebar_library,
                         label = stringResource(Res.string.compose_nav_library),
                     )
-                )
-                add(
-                    FloatingNavigationItem(
+                    AppScreenTab.Settings -> FloatingNavigationItem(
                         selected = selectedTab == AppScreenTab.Settings,
                         onClick = { onTabSelected(AppScreenTab.Settings) },
                         label = stringResource(if (isDesktop) Res.string.compose_nav_settings else Res.string.compose_nav_profile),
@@ -197,7 +191,7 @@ internal fun MainTabsDestination(
                             )
                         },
                     )
-                )
+                }
             }
         } else {
             emptyList()
@@ -212,50 +206,50 @@ internal fun MainTabsDestination(
             bottomBar = {
                 if (!isDesktop && !isTabletLayout && !useNativeBottomTabs && navBarStyleSetting == NavBarStyle.CLASSIC) {
                     NuvioClassicNavigationBar {
-                        NavItem(
-                            selected = selectedTab == AppScreenTab.Home,
-                            onClick = { onTabSelected(AppScreenTab.Home) },
-                            icon = Icons.Filled.Home,
-                            contentDescription = stringResource(Res.string.compose_nav_home),
-                        )
-                        if (tabsHomeSettings.moviesTabEnabled) {
-                            NavItem(
-                                selected = selectedTab == AppScreenTab.Movies,
-                                onClick = { onTabSelected(AppScreenTab.Movies) },
-                                icon = Icons.Filled.Movie,
-                                contentDescription = stringResource(Res.string.compose_nav_movies),
-                            )
-                        }
-                        if (tabsHomeSettings.seriesTabEnabled) {
-                            NavItem(
-                                selected = selectedTab == AppScreenTab.Series,
-                                onClick = { onTabSelected(AppScreenTab.Series) },
-                                icon = Icons.Filled.Tv,
-                                contentDescription = stringResource(Res.string.compose_nav_series),
-                            )
-                        }
-                        NavItem(
-                            selected = selectedTab == AppScreenTab.Search,
-                            onClick = { onTabSelected(AppScreenTab.Search) },
-                            icon = Res.drawable.sidebar_search,
-                            contentDescription = stringResource(Res.string.compose_nav_search),
-                        )
-                        NavItem(
-                            selected = selectedTab == AppScreenTab.Library,
-                            onClick = { onTabSelected(AppScreenTab.Library) },
-                            icon = Res.drawable.sidebar_library,
-                            contentDescription = stringResource(Res.string.compose_nav_library),
-                        )
-                        NavItem(
-                            selected = selectedTab == AppScreenTab.Settings,
-                            onClick = { onTabSelected(AppScreenTab.Settings) },
-                        ) {
-                            ProfileSwitcherTab(
-                                selected = selectedTab == AppScreenTab.Settings,
-                                onClick = { onTabSelected(AppScreenTab.Settings) },
-                                onProfileSelected = onProfileSelected,
-                                onAddProfileRequested = onAddProfileRequested,
-                            )
+                        visibleNavTabs.forEach { navTab ->
+                            when (navTab) {
+                                AppScreenTab.Home -> NavItem(
+                                    selected = selectedTab == AppScreenTab.Home,
+                                    onClick = { onTabSelected(AppScreenTab.Home) },
+                                    icon = Icons.Filled.Home,
+                                    contentDescription = stringResource(Res.string.compose_nav_home),
+                                )
+                                AppScreenTab.Movies -> NavItem(
+                                    selected = selectedTab == AppScreenTab.Movies,
+                                    onClick = { onTabSelected(AppScreenTab.Movies) },
+                                    icon = Icons.Filled.Movie,
+                                    contentDescription = stringResource(Res.string.compose_nav_movies),
+                                )
+                                AppScreenTab.Series -> NavItem(
+                                    selected = selectedTab == AppScreenTab.Series,
+                                    onClick = { onTabSelected(AppScreenTab.Series) },
+                                    icon = Icons.Filled.Tv,
+                                    contentDescription = stringResource(Res.string.compose_nav_series),
+                                )
+                                AppScreenTab.Search -> NavItem(
+                                    selected = selectedTab == AppScreenTab.Search,
+                                    onClick = { onTabSelected(AppScreenTab.Search) },
+                                    icon = Res.drawable.sidebar_search,
+                                    contentDescription = stringResource(Res.string.compose_nav_search),
+                                )
+                                AppScreenTab.Library -> NavItem(
+                                    selected = selectedTab == AppScreenTab.Library,
+                                    onClick = { onTabSelected(AppScreenTab.Library) },
+                                    icon = Res.drawable.sidebar_library,
+                                    contentDescription = stringResource(Res.string.compose_nav_library),
+                                )
+                                AppScreenTab.Settings -> NavItem(
+                                    selected = selectedTab == AppScreenTab.Settings,
+                                    onClick = { onTabSelected(AppScreenTab.Settings) },
+                                ) {
+                                    ProfileSwitcherTab(
+                                        selected = selectedTab == AppScreenTab.Settings,
+                                        onClick = { onTabSelected(AppScreenTab.Settings) },
+                                        onProfileSelected = onProfileSelected,
+                                        onAddProfileRequested = onAddProfileRequested,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

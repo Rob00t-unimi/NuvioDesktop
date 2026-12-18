@@ -3,10 +3,19 @@ package com.nuvio.app.features.library
 import com.nuvio.app.features.tmdb.TmdbMetadataService
 import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 
 internal const val MOVIE_COLLECTION_ID_PREFIX = "tmdb_collection:"
@@ -20,27 +29,69 @@ internal data class GroupedMovieCollection(
 )
 
 internal object MovieCollectionGrouper {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val stateMutex = Mutex()
     private val requestSemaphore = Semaphore(6)
+    private val resolvedOrInFlightIds = HashSet<String>()
 
-    suspend fun resolveCollectionsForMovies(
-        items: List<LibraryItem>,
-    ): Map<String, TmdbMetadataService.MovieCollectionSummary> {
-        if (TmdbSettingsRepository.effectiveApiKey().isBlank()) return emptyMap()
-        val movieItems = items
-            .filter { it.type.equals("movie", ignoreCase = true) && !it.id.startsWith(MOVIE_COLLECTION_ID_PREFIX) }
-            .distinctBy { it.id }
-        if (movieItems.isEmpty()) return emptyMap()
+    private val _collectionsByItemId =
+        MutableStateFlow<Map<String, TmdbMetadataService.MovieCollectionSummary>>(emptyMap())
+    val collectionsByItemId: StateFlow<Map<String, TmdbMetadataService.MovieCollectionSummary>> =
+        _collectionsByItemId.asStateFlow()
 
-        return coroutineScope {
-            movieItems.map { item ->
-                async {
-                    val summary = requestSemaphore.withPermit {
-                        val tmdbId = resolveMovieTmdbId(item) ?: return@withPermit null
-                        runCatching { TmdbMetadataService.fetchMovieCollectionSummary(tmdbId) }.getOrNull()
-                    }
-                    if (summary != null) item.id to summary else null
+    /**
+     * Progressively resolves TMDB `belongs_to_collection` metadata in a persistent background scope.
+     * Prioritizes the leading (immediately visible) movies of each section so sagas collapse quickly
+     * without waiting for the entire library to finish or losing progress when switching tabs.
+     */
+    fun prefetchForSections(sections: List<LibrarySection>) {
+        TmdbSettingsRepository.ensureLoaded()
+        if (TmdbSettingsRepository.effectiveApiKey().isBlank()) return
+
+        val prioritized = LinkedHashMap<String, LibraryItem>()
+        sections.forEach { section ->
+            section.items
+                .asSequence()
+                .filter { it.isGroupableMovie() }
+                .take(25)
+                .forEach { if (it.id !in prioritized) prioritized[it.id] = it }
+        }
+        sections.forEach { section ->
+            section.items
+                .asSequence()
+                .filter { it.isGroupableMovie() }
+                .drop(25)
+                .forEach { if (it.id !in prioritized) prioritized[it.id] = it }
+        }
+        if (prioritized.isEmpty()) return
+
+        scope.launch {
+            val pending = stateMutex.withLock {
+                prioritized.values.filter { resolvedOrInFlightIds.add(it.id) }
+            }
+            if (pending.isEmpty()) return@launch
+
+            pending.chunked(12).forEach { batch ->
+                val batchResults = coroutineScope {
+                    batch.map { item ->
+                        async {
+                            val summary = requestSemaphore.withPermit {
+                                val tmdbId = resolveMovieTmdbId(item) ?: return@withPermit null
+                                runCatching { TmdbMetadataService.fetchMovieCollectionSummary(tmdbId) }.getOrNull()
+                            }
+                            item.id to summary
+                        }
+                    }.awaitAll()
                 }
-            }.awaitAll().filterNotNull().toMap()
+                val nonNull = batchResults.mapNotNull { (id, summary) ->
+                    if (summary != null) id to summary else null
+                }
+                if (nonNull.isNotEmpty()) {
+                    stateMutex.withLock {
+                        _collectionsByItemId.value = _collectionsByItemId.value + nonNull
+                    }
+                }
+            }
         }
     }
 
@@ -100,6 +151,9 @@ internal object MovieCollectionGrouper {
         }
         return resultItems to collectionsMap
     }
+
+    private fun LibraryItem.isGroupableMovie(): Boolean =
+        type.equals("movie", ignoreCase = true) && !id.startsWith(MOVIE_COLLECTION_ID_PREFIX)
 
     private suspend fun resolveMovieTmdbId(item: LibraryItem): Int? {
         item.tmdbId?.takeIf { it > 0 }?.let { return it }

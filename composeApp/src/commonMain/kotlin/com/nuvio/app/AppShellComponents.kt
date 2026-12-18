@@ -537,150 +537,150 @@ internal fun TabletFloatingTopBar(
                     horizontalArrangement = Arrangement.spacedBy(itemSpacing),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TabletTopPillItem(
-                        label = stringResource(Res.string.compose_nav_home),
-                        selected = selectedTab == AppScreenTab.Home,
-                        focusId = "top_nav_home",
-                        onClick = { onTabSelected(AppScreenTab.Home) },
-                        labelFraction = labelFraction,
-                        pillHeight = pillHeight,
-                        expandedHorizontalPadding = expandedHorizontalPadding,
-                        collapsedHorizontalPadding = iconCollapsedPadding,
-                        textStyle = labelTextStyle,
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Filled.Home,
-                                contentDescription = stringResource(Res.string.compose_nav_home),
-                                modifier = Modifier.size(navIconSize),
-                                tint = if (selectedTab == AppScreenTab.Home) {
-                                    tokens.colors.textPrimary
-                                } else {
-                                    Color.White.copy(alpha = 0.70f)
+                    orderedVisibleNavTabs(topBarHomeSettings).forEach { navTab ->
+                        when (navTab) {
+                            AppScreenTab.Home -> TabletTopPillItem(
+                                label = stringResource(Res.string.compose_nav_home),
+                                selected = selectedTab == AppScreenTab.Home,
+                                focusId = "top_nav_home",
+                                onClick = { onTabSelected(AppScreenTab.Home) },
+                                labelFraction = labelFraction,
+                                pillHeight = pillHeight,
+                                expandedHorizontalPadding = expandedHorizontalPadding,
+                                collapsedHorizontalPadding = iconCollapsedPadding,
+                                textStyle = labelTextStyle,
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Filled.Home,
+                                        contentDescription = stringResource(Res.string.compose_nav_home),
+                                        modifier = Modifier.size(navIconSize),
+                                        tint = if (selectedTab == AppScreenTab.Home) {
+                                            tokens.colors.textPrimary
+                                        } else {
+                                            Color.White.copy(alpha = 0.70f)
+                                        },
+                                    )
                                 },
                             )
-                        },
-                    )
-                    if (topBarHomeSettings.moviesTabEnabled) {
-                        TabletTopPillItem(
-                            label = stringResource(Res.string.compose_nav_movies),
-                            selected = selectedTab == AppScreenTab.Movies,
-                            focusId = "top_nav_movies",
-                            onClick = { onTabSelected(AppScreenTab.Movies) },
-                            labelFraction = labelFraction,
-                            pillHeight = pillHeight,
-                            expandedHorizontalPadding = expandedHorizontalPadding,
-                            collapsedHorizontalPadding = iconCollapsedPadding,
-                            textStyle = labelTextStyle,
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Filled.Movie,
-                                    contentDescription = stringResource(Res.string.compose_nav_movies),
-                                    modifier = Modifier.size(navIconSize),
-                                    tint = if (selectedTab == AppScreenTab.Movies) {
-                                        tokens.colors.textPrimary
-                                    } else {
-                                        Color.White.copy(alpha = 0.70f)
-                                    },
-                                )
-                            },
-                        )
-                    }
-                    if (topBarHomeSettings.seriesTabEnabled) {
-                        TabletTopPillItem(
-                            label = stringResource(Res.string.compose_nav_series),
-                            selected = selectedTab == AppScreenTab.Series,
-                            focusId = "top_nav_series",
-                            onClick = { onTabSelected(AppScreenTab.Series) },
-                            labelFraction = labelFraction,
-                            pillHeight = pillHeight,
-                            expandedHorizontalPadding = expandedHorizontalPadding,
-                            collapsedHorizontalPadding = iconCollapsedPadding,
-                            textStyle = labelTextStyle,
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Filled.Tv,
-                                    contentDescription = stringResource(Res.string.compose_nav_series),
-                                    modifier = Modifier.size(navIconSize),
-                                    tint = if (selectedTab == AppScreenTab.Series) {
-                                        tokens.colors.textPrimary
-                                    } else {
-                                        Color.White.copy(alpha = 0.70f)
-                                    },
-                                )
-                            },
-                        )
-                    }
-                    TabletTopPillItem(
-                        label = stringResource(Res.string.compose_nav_search),
-                        selected = selectedTab == AppScreenTab.Search,
-                        focusId = "top_nav_search",
-                        onClick = { onTabSelected(AppScreenTab.Search) },
-                        labelFraction = labelFraction,
-                        pillHeight = pillHeight,
-                        expandedHorizontalPadding = expandedHorizontalPadding,
-                        collapsedHorizontalPadding = iconCollapsedPadding,
-                        textStyle = labelTextStyle,
-                        icon = {
-                            Icon(
-                                painter = painterResource(Res.drawable.sidebar_search),
-                                contentDescription = stringResource(Res.string.compose_nav_search),
-                                modifier = Modifier.size(navIconSize),
-                                tint = if (selectedTab == AppScreenTab.Search) {
-                                    tokens.colors.textPrimary
-                                } else {
-                                    Color.White.copy(alpha = 0.70f)
+                            AppScreenTab.Movies -> TabletTopPillItem(
+                                label = stringResource(Res.string.compose_nav_movies),
+                                selected = selectedTab == AppScreenTab.Movies,
+                                focusId = "top_nav_movies",
+                                onClick = { onTabSelected(AppScreenTab.Movies) },
+                                labelFraction = labelFraction,
+                                pillHeight = pillHeight,
+                                expandedHorizontalPadding = expandedHorizontalPadding,
+                                collapsedHorizontalPadding = iconCollapsedPadding,
+                                textStyle = labelTextStyle,
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Filled.Movie,
+                                        contentDescription = stringResource(Res.string.compose_nav_movies),
+                                        modifier = Modifier.size(navIconSize),
+                                        tint = if (selectedTab == AppScreenTab.Movies) {
+                                            tokens.colors.textPrimary
+                                        } else {
+                                            Color.White.copy(alpha = 0.70f)
+                                        },
+                                    )
                                 },
                             )
-                        },
-                    )
-                    TabletTopPillItem(
-                        label = stringResource(Res.string.compose_nav_library),
-                        selected = selectedTab == AppScreenTab.Library,
-                        focusId = "top_nav_library",
-                        onClick = { onTabSelected(AppScreenTab.Library) },
-                        labelFraction = labelFraction,
-                        pillHeight = pillHeight,
-                        expandedHorizontalPadding = expandedHorizontalPadding,
-                        collapsedHorizontalPadding = iconCollapsedPadding,
-                        textStyle = labelTextStyle,
-                        icon = {
-                            Icon(
-                                painter = painterResource(Res.drawable.sidebar_library),
-                                contentDescription = stringResource(Res.string.compose_nav_library),
-                                modifier = Modifier.size(navIconSize),
-                                tint = if (selectedTab == AppScreenTab.Library) {
-                                    tokens.colors.textPrimary
-                                } else {
-                                    Color.White.copy(alpha = 0.70f)
+                            AppScreenTab.Series -> TabletTopPillItem(
+                                label = stringResource(Res.string.compose_nav_series),
+                                selected = selectedTab == AppScreenTab.Series,
+                                focusId = "top_nav_series",
+                                onClick = { onTabSelected(AppScreenTab.Series) },
+                                labelFraction = labelFraction,
+                                pillHeight = pillHeight,
+                                expandedHorizontalPadding = expandedHorizontalPadding,
+                                collapsedHorizontalPadding = iconCollapsedPadding,
+                                textStyle = labelTextStyle,
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Filled.Tv,
+                                        contentDescription = stringResource(Res.string.compose_nav_series),
+                                        modifier = Modifier.size(navIconSize),
+                                        tint = if (selectedTab == AppScreenTab.Series) {
+                                            tokens.colors.textPrimary
+                                        } else {
+                                            Color.White.copy(alpha = 0.70f)
+                                        },
+                                    )
                                 },
                             )
-                        },
-                    )
-                    TabletTopPillItem(
-                        label = stringResource(Res.string.compose_nav_settings),
-                        selected = selectedTab == AppScreenTab.Settings,
-                        focusId = "top_nav_settings",
-                        onClick = { onTabSelected(AppScreenTab.Settings) },
-                        labelFraction = labelFraction,
-                        pillHeight = pillHeight,
-                        expandedHorizontalPadding = expandedHorizontalPadding,
-                        collapsedHorizontalPadding = avatarCollapsedPadding,
-                        expandedStartPadding = avatarExpandedStartPadding,
-                        expandedEndPadding = avatarExpandedEndPadding,
-                        textStyle = labelTextStyle,
-                        icon = {
-                            ProfileSwitcherTab(
+                            AppScreenTab.Search -> TabletTopPillItem(
+                                label = stringResource(Res.string.compose_nav_search),
+                                selected = selectedTab == AppScreenTab.Search,
+                                focusId = "top_nav_search",
+                                onClick = { onTabSelected(AppScreenTab.Search) },
+                                labelFraction = labelFraction,
+                                pillHeight = pillHeight,
+                                expandedHorizontalPadding = expandedHorizontalPadding,
+                                collapsedHorizontalPadding = iconCollapsedPadding,
+                                textStyle = labelTextStyle,
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(Res.drawable.sidebar_search),
+                                        contentDescription = stringResource(Res.string.compose_nav_search),
+                                        modifier = Modifier.size(navIconSize),
+                                        tint = if (selectedTab == AppScreenTab.Search) {
+                                            tokens.colors.textPrimary
+                                        } else {
+                                            Color.White.copy(alpha = 0.70f)
+                                        },
+                                    )
+                                },
+                            )
+                            AppScreenTab.Library -> TabletTopPillItem(
+                                label = stringResource(Res.string.compose_nav_library),
+                                selected = selectedTab == AppScreenTab.Library,
+                                focusId = "top_nav_library",
+                                onClick = { onTabSelected(AppScreenTab.Library) },
+                                labelFraction = labelFraction,
+                                pillHeight = pillHeight,
+                                expandedHorizontalPadding = expandedHorizontalPadding,
+                                collapsedHorizontalPadding = iconCollapsedPadding,
+                                textStyle = labelTextStyle,
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(Res.drawable.sidebar_library),
+                                        contentDescription = stringResource(Res.string.compose_nav_library),
+                                        modifier = Modifier.size(navIconSize),
+                                        tint = if (selectedTab == AppScreenTab.Library) {
+                                            tokens.colors.textPrimary
+                                        } else {
+                                            Color.White.copy(alpha = 0.70f)
+                                        },
+                                    )
+                                },
+                            )
+                            AppScreenTab.Settings -> TabletTopPillItem(
+                                label = stringResource(Res.string.compose_nav_settings),
                                 selected = selectedTab == AppScreenTab.Settings,
+                                focusId = "top_nav_settings",
                                 onClick = { onTabSelected(AppScreenTab.Settings) },
-                                onProfileSelected = onProfileSelected,
-                                onAddProfileRequested = onAddProfileRequested,
-                                onPopupStateChanged = { isProfileSwitcherOpen = it },
-                                avatarSize = avatarSize,
-                                hazeState = hazeState,
-                                popupAlignment = Alignment.TopCenter,
+                                labelFraction = labelFraction,
+                                pillHeight = pillHeight,
+                                expandedHorizontalPadding = expandedHorizontalPadding,
+                                collapsedHorizontalPadding = avatarCollapsedPadding,
+                                expandedStartPadding = avatarExpandedStartPadding,
+                                expandedEndPadding = avatarExpandedEndPadding,
+                                textStyle = labelTextStyle,
+                                icon = {
+                                    ProfileSwitcherTab(
+                                        selected = selectedTab == AppScreenTab.Settings,
+                                        onClick = { onTabSelected(AppScreenTab.Settings) },
+                                        onProfileSelected = onProfileSelected,
+                                        onAddProfileRequested = onAddProfileRequested,
+                                        onPopupStateChanged = { isProfileSwitcherOpen = it },
+                                        avatarSize = avatarSize,
+                                        hazeState = hazeState,
+                                        popupAlignment = Alignment.TopCenter,
+                                    )
+                                },
                             )
-                        },
-                    )
+                        }
+                    }
                 }
             }
         }
@@ -883,93 +883,93 @@ internal fun DesktopHoverSidebar(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val sidebarHomeSettings by HomeCatalogSettingsRepository.uiState.collectAsState()
-                DesktopSidebarItem(
-                    id = "sidebar_home",
-                    label = stringResource(Res.string.compose_nav_home),
-                    selected = selectedTab == AppScreenTab.Home,
-                    expanded = sidebarExpanded,
-                    onClick = { selectTab(AppScreenTab.Home) },
-                ) { color ->
-                    Icon(
-                        imageVector = Icons.Filled.Home,
-                        contentDescription = stringResource(Res.string.compose_nav_home),
-                        modifier = Modifier.size(DesktopSidebarIconSize),
-                        tint = color,
-                    )
-                }
-                if (sidebarHomeSettings.moviesTabEnabled) {
-                    DesktopSidebarItem(
-                        id = "sidebar_movies",
-                        label = stringResource(Res.string.compose_nav_movies),
-                        selected = selectedTab == AppScreenTab.Movies,
-                        expanded = sidebarExpanded,
-                        onClick = { selectTab(AppScreenTab.Movies) },
-                    ) { color ->
-                        Icon(
-                            imageVector = Icons.Filled.Movie,
-                            contentDescription = stringResource(Res.string.compose_nav_movies),
-                            modifier = Modifier.size(DesktopSidebarIconSize),
-                            tint = color,
-                        )
+                orderedVisibleNavTabs(sidebarHomeSettings).forEach { navTab ->
+                    when (navTab) {
+                        AppScreenTab.Home -> DesktopSidebarItem(
+                            id = "sidebar_home",
+                            label = stringResource(Res.string.compose_nav_home),
+                            selected = selectedTab == AppScreenTab.Home,
+                            expanded = sidebarExpanded,
+                            onClick = { selectTab(AppScreenTab.Home) },
+                        ) { color ->
+                            Icon(
+                                imageVector = Icons.Filled.Home,
+                                contentDescription = stringResource(Res.string.compose_nav_home),
+                                modifier = Modifier.size(DesktopSidebarIconSize),
+                                tint = color,
+                            )
+                        }
+                        AppScreenTab.Movies -> DesktopSidebarItem(
+                            id = "sidebar_movies",
+                            label = stringResource(Res.string.compose_nav_movies),
+                            selected = selectedTab == AppScreenTab.Movies,
+                            expanded = sidebarExpanded,
+                            onClick = { selectTab(AppScreenTab.Movies) },
+                        ) { color ->
+                            Icon(
+                                imageVector = Icons.Filled.Movie,
+                                contentDescription = stringResource(Res.string.compose_nav_movies),
+                                modifier = Modifier.size(DesktopSidebarIconSize),
+                                tint = color,
+                            )
+                        }
+                        AppScreenTab.Series -> DesktopSidebarItem(
+                            id = "sidebar_series",
+                            label = stringResource(Res.string.compose_nav_series),
+                            selected = selectedTab == AppScreenTab.Series,
+                            expanded = sidebarExpanded,
+                            onClick = { selectTab(AppScreenTab.Series) },
+                        ) { color ->
+                            Icon(
+                                imageVector = Icons.Filled.Tv,
+                                contentDescription = stringResource(Res.string.compose_nav_series),
+                                modifier = Modifier.size(DesktopSidebarIconSize),
+                                tint = color,
+                            )
+                        }
+                        AppScreenTab.Search -> DesktopSidebarItem(
+                            id = "sidebar_search",
+                            label = stringResource(Res.string.compose_nav_search),
+                            selected = selectedTab == AppScreenTab.Search,
+                            expanded = sidebarExpanded,
+                            onClick = { selectTab(AppScreenTab.Search) },
+                        ) { color ->
+                            Icon(
+                                painter = painterResource(Res.drawable.sidebar_search),
+                                contentDescription = stringResource(Res.string.compose_nav_search),
+                                modifier = Modifier.size(DesktopSidebarIconSize),
+                                tint = color,
+                            )
+                        }
+                        AppScreenTab.Library -> DesktopSidebarItem(
+                            id = "sidebar_library",
+                            label = stringResource(Res.string.compose_nav_library),
+                            selected = selectedTab == AppScreenTab.Library,
+                            expanded = sidebarExpanded,
+                            onClick = { selectTab(AppScreenTab.Library) },
+                        ) { color ->
+                            Icon(
+                                painter = painterResource(Res.drawable.sidebar_library),
+                                contentDescription = stringResource(Res.string.compose_nav_library),
+                                modifier = Modifier.size(DesktopSidebarIconSize),
+                                tint = color,
+                            )
+                        }
+                        AppScreenTab.Settings -> DesktopSidebarItem(
+                            id = "sidebar_settings",
+                            label = stringResource(Res.string.compose_settings_page_root),
+                            selected = selectedTab == AppScreenTab.Settings,
+                            expanded = sidebarExpanded,
+                            onClick = { selectTab(AppScreenTab.Settings) },
+                        ) { color ->
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = stringResource(Res.string.compose_settings_page_root),
+                                modifier = Modifier.size(DesktopSidebarIconSize),
+                                tint = color,
+                            )
+                        }
                     }
-                }
-                if (sidebarHomeSettings.seriesTabEnabled) {
-                    DesktopSidebarItem(
-                        id = "sidebar_series",
-                        label = stringResource(Res.string.compose_nav_series),
-                        selected = selectedTab == AppScreenTab.Series,
-                        expanded = sidebarExpanded,
-                        onClick = { selectTab(AppScreenTab.Series) },
-                    ) { color ->
-                        Icon(
-                            imageVector = Icons.Filled.Tv,
-                            contentDescription = stringResource(Res.string.compose_nav_series),
-                            modifier = Modifier.size(DesktopSidebarIconSize),
-                            tint = color,
-                        )
-                    }
-                }
-                DesktopSidebarItem(
-                    id = "sidebar_search",
-                    label = stringResource(Res.string.compose_nav_search),
-                    selected = selectedTab == AppScreenTab.Search,
-                    expanded = sidebarExpanded,
-                    onClick = { selectTab(AppScreenTab.Search) },
-                ) { color ->
-                    Icon(
-                        painter = painterResource(Res.drawable.sidebar_search),
-                        contentDescription = stringResource(Res.string.compose_nav_search),
-                        modifier = Modifier.size(DesktopSidebarIconSize),
-                        tint = color,
-                    )
-                }
-                DesktopSidebarItem(
-                    id = "sidebar_library",
-                    label = stringResource(Res.string.compose_nav_library),
-                    selected = selectedTab == AppScreenTab.Library,
-                    expanded = sidebarExpanded,
-                    onClick = { selectTab(AppScreenTab.Library) },
-                ) { color ->
-                    Icon(
-                        painter = painterResource(Res.drawable.sidebar_library),
-                        contentDescription = stringResource(Res.string.compose_nav_library),
-                        modifier = Modifier.size(DesktopSidebarIconSize),
-                        tint = color,
-                    )
-                }
-                DesktopSidebarItem(
-                    id = "sidebar_settings",
-                    label = stringResource(Res.string.compose_settings_page_root),
-                    selected = selectedTab == AppScreenTab.Settings,
-                    expanded = sidebarExpanded,
-                    onClick = { selectTab(AppScreenTab.Settings) },
-                ) { color ->
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = stringResource(Res.string.compose_settings_page_root),
-                        modifier = Modifier.size(DesktopSidebarIconSize),
-                        tint = color,
-                    )
                 }
             }
         }

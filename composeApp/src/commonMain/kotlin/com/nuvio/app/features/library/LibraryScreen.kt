@@ -206,18 +206,10 @@ fun LibraryScreen(
             uiState.sections
         }
     }
-    var movieCollectionsByItemId by remember {
-        mutableStateOf<Map<String, com.nuvio.app.features.tmdb.TmdbMetadataService.MovieCollectionSummary>>(emptyMap())
-    }
+    val movieCollectionsByItemId by MovieCollectionGrouper.collectionsByItemId.collectAsStateWithLifecycle()
     LaunchedEffect(rawVisibleSections, displaySettings.groupMoviesByCollection) {
         if (!displaySettings.groupMoviesByCollection) return@LaunchedEffect
-        val allMovies = rawVisibleSections.flatMap { it.items }
-            .filter { it.type.equals("movie", ignoreCase = true) && it.id !in movieCollectionsByItemId }
-        if (allMovies.isEmpty()) return@LaunchedEffect
-        val resolved = MovieCollectionGrouper.resolveCollectionsForMovies(allMovies)
-        if (resolved.isNotEmpty()) {
-            movieCollectionsByItemId = movieCollectionsByItemId + resolved
-        }
+        MovieCollectionGrouper.prefetchForSections(rawVisibleSections)
     }
     val (visibleSections, groupedCollectionsByKey) = remember(
         rawVisibleSections,

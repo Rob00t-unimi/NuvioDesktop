@@ -49,8 +49,10 @@ data class HomeCatalogSettingsUiState(
     val hideUnreleasedContent: Boolean = false,
     val hideUnreleasedCountry: String = "",
     val hideUnreleasedReleaseType: RegionalReleaseType = RegionalReleaseType.ALL,
+    val homeTabEnabled: Boolean = true,
     val moviesTabEnabled: Boolean = false,
     val seriesTabEnabled: Boolean = false,
+    val navTabOrder: List<String> = emptyList(),
     val moviesHeroEnabled: Boolean = true,
     val seriesHeroEnabled: Boolean = true,
     val moviesDisabledCatalogKeys: Set<String> = emptySet(),
@@ -119,8 +121,10 @@ private data class StoredHomeCatalogSettingsPayload(
     val hideUnreleasedContent: Boolean = false,
     val hideUnreleasedCountry: String = "",
     val hideUnreleasedReleaseType: String = RegionalReleaseType.ALL.name,
+    val homeTabEnabled: Boolean = true,
     val moviesTabEnabled: Boolean = false,
     val seriesTabEnabled: Boolean = false,
+    val navTabOrder: List<String> = emptyList(),
     val moviesHeroEnabled: Boolean = true,
     val seriesHeroEnabled: Boolean = true,
     val moviesDisabledCatalogKeys: Set<String> = emptySet(),
@@ -172,8 +176,10 @@ object HomeCatalogSettingsRepository {
     private var hideUnreleasedContent = false
     private var hideUnreleasedCountry = ""
     private var hideUnreleasedReleaseType = RegionalReleaseType.ALL
+    private var homeTabEnabled = true
     private var moviesTabEnabled = false
     private var seriesTabEnabled = false
+    private var navTabOrder: List<String> = emptyList()
     private var moviesHeroEnabled = true
     private var seriesHeroEnabled = true
     private var moviesDisabledCatalogKeys: Set<String> = emptySet()
@@ -195,8 +201,10 @@ object HomeCatalogSettingsRepository {
         hideUnreleasedContent = false
         hideUnreleasedCountry = ""
         hideUnreleasedReleaseType = RegionalReleaseType.ALL
+        homeTabEnabled = true
         moviesTabEnabled = false
         seriesTabEnabled = false
+        navTabOrder = emptyList()
         moviesHeroEnabled = true
         seriesHeroEnabled = true
         moviesDisabledCatalogKeys = emptySet()
@@ -230,8 +238,10 @@ object HomeCatalogSettingsRepository {
         hideUnreleasedContent = false
         hideUnreleasedCountry = ""
         hideUnreleasedReleaseType = RegionalReleaseType.ALL
+        homeTabEnabled = true
         moviesTabEnabled = false
         seriesTabEnabled = false
+        navTabOrder = emptyList()
         moviesHeroEnabled = true
         seriesHeroEnabled = true
         moviesDisabledCatalogKeys = emptySet()
@@ -364,6 +374,37 @@ object HomeCatalogSettingsRepository {
         persist()
         HomeRepository.applyCurrentSettings()
         HomeCatalogSettingsSyncService.triggerPush()
+    }
+
+    fun setHomeTabEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (homeTabEnabled == enabled) return
+        homeTabEnabled = enabled
+        publish()
+        persist()
+    }
+
+    fun moveNavTab(tabName: String, availableTabNames: List<String>, delta: Int) {
+        ensureLoaded()
+        if (delta == 0) return
+        val effective = (navTabOrder.filter { it in availableTabNames } + availableTabNames.filterNot { it in navTabOrder })
+            .toMutableList()
+        val index = effective.indexOf(tabName)
+        if (index < 0) return
+        val target = index + delta
+        if (target !in effective.indices) return
+        effective.add(target, effective.removeAt(index))
+        navTabOrder = effective
+        publish()
+        persist()
+    }
+
+    fun resetNavTabOrder() {
+        ensureLoaded()
+        if (navTabOrder.isEmpty()) return
+        navTabOrder = emptyList()
+        publish()
+        persist()
     }
 
     fun setMoviesTabEnabled(enabled: Boolean) {
@@ -531,8 +572,10 @@ object HomeCatalogSettingsRepository {
         hideUnreleasedContent = false
         hideUnreleasedCountry = ""
         hideUnreleasedReleaseType = RegionalReleaseType.ALL
+        homeTabEnabled = true
         moviesTabEnabled = false
         seriesTabEnabled = false
+        navTabOrder = emptyList()
         moviesHeroEnabled = true
         seriesHeroEnabled = true
         moviesDisabledCatalogKeys = emptySet()
@@ -621,8 +664,10 @@ object HomeCatalogSettingsRepository {
             hideUnreleasedContent = parsedPayload.hideUnreleasedContent
             hideUnreleasedCountry = TmdbRegionalReleaseChecker.normalizeCountryCode(parsedPayload.hideUnreleasedCountry)
             hideUnreleasedReleaseType = RegionalReleaseType.fromKey(parsedPayload.hideUnreleasedReleaseType)
+            homeTabEnabled = parsedPayload.homeTabEnabled
             moviesTabEnabled = parsedPayload.moviesTabEnabled
             seriesTabEnabled = parsedPayload.seriesTabEnabled
+            navTabOrder = parsedPayload.navTabOrder
             moviesHeroEnabled = parsedPayload.moviesHeroEnabled
             seriesHeroEnabled = parsedPayload.seriesHeroEnabled
             moviesDisabledCatalogKeys = parsedPayload.moviesDisabledCatalogKeys
@@ -754,8 +799,10 @@ object HomeCatalogSettingsRepository {
             hideUnreleasedContent = hideUnreleasedContent,
             hideUnreleasedCountry = hideUnreleasedCountry,
             hideUnreleasedReleaseType = hideUnreleasedReleaseType,
+            homeTabEnabled = homeTabEnabled,
             moviesTabEnabled = moviesTabEnabled,
             seriesTabEnabled = seriesTabEnabled,
+            navTabOrder = navTabOrder,
             moviesHeroEnabled = moviesHeroEnabled,
             seriesHeroEnabled = seriesHeroEnabled,
             moviesDisabledCatalogKeys = moviesDisabledCatalogKeys,
@@ -781,8 +828,10 @@ object HomeCatalogSettingsRepository {
                 hideUnreleasedContent = hideUnreleasedContent,
                 hideUnreleasedCountry = hideUnreleasedCountry,
                 hideUnreleasedReleaseType = hideUnreleasedReleaseType.name,
+                homeTabEnabled = homeTabEnabled,
                 moviesTabEnabled = moviesTabEnabled,
                 seriesTabEnabled = seriesTabEnabled,
+                navTabOrder = navTabOrder,
                 moviesHeroEnabled = moviesHeroEnabled,
                 seriesHeroEnabled = seriesHeroEnabled,
                 moviesDisabledCatalogKeys = moviesDisabledCatalogKeys,

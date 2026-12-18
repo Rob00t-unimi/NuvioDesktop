@@ -9,22 +9,37 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.floatingNavigationGlowSupported
 import com.nuvio.app.core.ui.labelRes
 import com.nuvio.app.isIos
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.AppScreenTab
+import com.nuvio.app.core.ui.NuvioActionLabel
+import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.orderedAllNavTabs
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioBottomSheetDivider
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
@@ -45,9 +60,12 @@ import nuvio.composeapp.generated.resources.settings_appearance_top_bar_style_sh
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.collections_header
 import nuvio.composeapp.generated.resources.compose_settings_page_continue_watching
+import nuvio.composeapp.generated.resources.compose_nav_home
 import nuvio.composeapp.generated.resources.compose_nav_library
 import nuvio.composeapp.generated.resources.compose_nav_movies
+import nuvio.composeapp.generated.resources.compose_nav_search
 import nuvio.composeapp.generated.resources.compose_nav_series
+import nuvio.composeapp.generated.resources.compose_nav_settings
 import nuvio.composeapp.generated.resources.compose_settings_page_homescreen
 import nuvio.composeapp.generated.resources.layout_show_movies_tab_sub
 import nuvio.composeapp.generated.resources.layout_show_series_tab_sub
@@ -147,6 +165,96 @@ internal fun LazyListScope.layoutSettingsContent(
                         isTablet = isTablet,
                         onClick = onHoverPreviewClick,
                     )
+                }
+            }
+        }
+    }
+    item {
+        val homeSettings by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
+        val orderedTabs = remember(homeSettings.navTabOrder) {
+            orderedAllNavTabs(homeSettings.navTabOrder)
+        }
+        val orderedNames = remember(orderedTabs) { orderedTabs.map { it.name } }
+        SettingsSection(
+            title = "Menu di navigazione",
+            isTablet = isTablet,
+            actions = {
+                if (homeSettings.navTabOrder.isNotEmpty()) {
+                    NuvioActionLabel(
+                        text = "Ripristina",
+                        onClick = HomeCatalogSettingsRepository::resetNavTabOrder,
+                    )
+                }
+            },
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                orderedTabs.forEachIndexed { index, tab ->
+                    if (index > 0) SettingsGroupDivider(isTablet = isTablet)
+                    val label = when (tab) {
+                        AppScreenTab.Home -> stringResource(Res.string.compose_nav_home)
+                        AppScreenTab.Movies -> stringResource(Res.string.compose_nav_movies)
+                        AppScreenTab.Series -> stringResource(Res.string.compose_nav_series)
+                        AppScreenTab.Search -> stringResource(Res.string.compose_nav_search)
+                        AppScreenTab.Library -> stringResource(Res.string.compose_nav_library)
+                        AppScreenTab.Settings -> stringResource(Res.string.compose_nav_settings)
+                    }
+                    val toggleChecked: Boolean? = when (tab) {
+                        AppScreenTab.Home -> homeSettings.homeTabEnabled
+                        AppScreenTab.Movies -> homeSettings.moviesTabEnabled
+                        AppScreenTab.Series -> homeSettings.seriesTabEnabled
+                        else -> null
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.nuvio.colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (toggleChecked == null) {
+                                Text(
+                                    text = "Sempre visibile",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.nuvio.colors.textMuted,
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { HomeCatalogSettingsRepository.moveNavTab(tab.name, orderedNames, -1) },
+                            enabled = index > 0,
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(imageVector = Icons.Rounded.KeyboardArrowUp, contentDescription = "Sposta su")
+                        }
+                        IconButton(
+                            onClick = { HomeCatalogSettingsRepository.moveNavTab(tab.name, orderedNames, 1) },
+                            enabled = index < orderedTabs.lastIndex,
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(imageVector = Icons.Rounded.KeyboardArrowDown, contentDescription = "Sposta giù")
+                        }
+                        if (toggleChecked != null) {
+                            Switch(
+                                checked = toggleChecked,
+                                onCheckedChange = { checked ->
+                                    when (tab) {
+                                        AppScreenTab.Home -> HomeCatalogSettingsRepository.setHomeTabEnabled(checked)
+                                        AppScreenTab.Movies -> HomeCatalogSettingsRepository.setMoviesTabEnabled(checked)
+                                        AppScreenTab.Series -> HomeCatalogSettingsRepository.setSeriesTabEnabled(checked)
+                                        else -> Unit
+                                    }
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
