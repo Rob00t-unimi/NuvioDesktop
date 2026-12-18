@@ -1201,6 +1201,7 @@ object TmdbMetadataService {
         val id: Int = 0,
         val name: String? = null,
         @SerialName("poster_path") val posterPath: String? = null,
+        @SerialName("backdrop_path") val backdropPath: String? = null,
     )
 
     @Serializable
@@ -1212,6 +1213,7 @@ object TmdbMetadataService {
         val id: Int,
         val name: String,
         val posterUrl: String?,
+        val backdropUrl: String? = null,
     )
 
     private val movieCollectionCacheMutex = Mutex()
@@ -1233,6 +1235,7 @@ object TmdbMetadataService {
                 id = col.id,
                 name = col.name.trim(),
                 posterUrl = buildImageUrl(col.posterPath, "w500"),
+                backdropUrl = buildImageUrl(col.backdropPath, "w1280"),
             )
         } else {
             null

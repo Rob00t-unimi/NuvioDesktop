@@ -583,7 +583,7 @@ internal fun LazyListScope.libraryLayoutSettingsContent(
                 SettingsSwitchRow(
                     title = "Raggruppa film in cofanetti / saghe",
                     description = if (hasTmdbApiKey) {
-                        "Raggruppa automaticamente i film della stessa saga (TMDB) in un unico cofanetto nella Libreria."
+                        "Raggruppa automaticamente i film della stessa saga (TMDB) in un unico cofanetto in tutta l'app (Home, Film, Cataloghi e Libreria)."
                     } else {
                         "Richiede una TMDB API Key configurata nelle impostazioni Integrazioni → TMDB."
                     },

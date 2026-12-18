@@ -625,109 +625,23 @@ fun LibraryScreen(
         }
 
         activeCollectionDialog?.let { collection ->
-            MovieCollectionDialog(
-                collection = collection,
+            MovieCollectionModal(
+                collection = collection.toMetaCollection(),
                 watchedKeys = watchedUiState.watchedKeys,
                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                 onMovieClick = { movie ->
                     activeCollectionDialog = null
-                    onPosterClick?.invoke(movie)
+                    val original = collection.items.firstOrNull { it.id == movie.id }
+                    if (original != null) {
+                        onPosterClick?.invoke(original)
+                    } else {
+                        onPreviewClick?.invoke(movie)
+                    }
                 },
                 onDismiss = { activeCollectionDialog = null },
             )
         }
     }
-}
-
-@Composable
-private fun MovieCollectionDialog(
-    collection: GroupedMovieCollection,
-    watchedKeys: Set<String>,
-    fullyWatchedSeriesKeys: Set<String>,
-    onMovieClick: (LibraryItem) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = collection.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "${collection.items.size} film nella saga",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.nuvio.colors.textSecondary,
-                )
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                collection.items.forEachIndexed { idx, movie ->
-                    val watched = WatchingState.isPosterWatched(
-                        watchedKeys = watchedKeys,
-                        item = movie.toMetaPreview(),
-                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable { onMovieClick(movie) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            text = "${idx + 1}.",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.nuvio.colors.textMuted,
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = movie.name,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.nuvio.colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            val year = movie.releaseInfo?.takeIf { it.isNotBlank() }
-                            if (year != null) {
-                                Text(
-                                    text = year,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.nuvio.colors.textSecondary,
-                                )
-                            }
-                        }
-                        if (watched) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "Visto",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
-                Text("Chiudi")
-            }
-        },
-    )
 }
 
 private fun LazyListScope.cloudLibraryContent(

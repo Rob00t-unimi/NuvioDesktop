@@ -272,8 +272,44 @@ fun CatalogScreen(
                     }
             }
         }
-        val keyedItems = remember(uiState.items) {
-            uiState.items.withDuplicateSafeLazyKeys { item -> item.stableKey() }
+        val libraryDisplaySettings by remember {
+            com.nuvio.app.features.library.LibraryDisplaySettingsRepository.ensureLoaded()
+            com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState
+        }.collectAsStateWithLifecycle()
+        val movieCollectionsByItemId by com.nuvio.app.features.library.MovieCollectionGrouper.collectionsByItemId.collectAsStateWithLifecycle()
+        LaunchedEffect(uiState.items, libraryDisplaySettings.groupMoviesByCollection) {
+            if (!libraryDisplaySettings.groupMoviesByCollection) return@LaunchedEffect
+            com.nuvio.app.features.library.MovieCollectionGrouper.prefetchForMetaPreviews(uiState.items)
+        }
+        val (groupedCatalogItems, groupedCatalogCollectionsByKey) = remember(
+            uiState.items,
+            libraryDisplaySettings.groupMoviesByCollection,
+            movieCollectionsByItemId,
+        ) {
+            if (!libraryDisplaySettings.groupMoviesByCollection || movieCollectionsByItemId.isEmpty()) {
+                uiState.items to emptyMap<String, com.nuvio.app.features.library.GroupedMetaCollection>()
+            } else {
+                com.nuvio.app.features.library.MovieCollectionGrouper.groupMetaPreviews(
+                    items = uiState.items,
+                    collectionByItemId = movieCollectionsByItemId,
+                )
+            }
+        }
+        var activeCatalogCollectionDialog by remember { mutableStateOf<com.nuvio.app.features.library.GroupedMetaCollection?>(null) }
+        val effectiveCatalogPosterClick: ((MetaPreview) -> Unit)? = remember(onPosterClick, groupedCatalogCollectionsByKey) {
+            { clicked ->
+                val grouped = if (clicked.id.startsWith(com.nuvio.app.features.library.MOVIE_COLLECTION_ID_PREFIX)) {
+                    groupedCatalogCollectionsByKey[clicked.id]
+                } else null
+                if (grouped != null) {
+                    activeCatalogCollectionDialog = grouped
+                } else {
+                    onPosterClick?.invoke(clicked)
+                }
+            }
+        }
+        val keyedItems = remember(groupedCatalogItems) {
+            groupedCatalogItems.withDuplicateSafeLazyKeys { item -> item.stableKey() }
         }
         val gridCells = if (isDesktop) {
             GridCells.FixedSize(desktopCellWidthDp)
@@ -342,7 +378,7 @@ fun CatalogScreen(
                             item = item,
                             fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                         )
-                        val itemOnClick = remember(onPosterClick, item) { onPosterClick?.let { cb -> { cb(item) } } }
+                        val itemOnClick = remember(effectiveCatalogPosterClick, item) { effectiveCatalogPosterClick?.let { cb -> { cb(item) } } }
                         val itemOnLongClick = remember(onPosterLongClick, item) { onPosterLongClick?.let { cb -> { cb(item) } } }
                         if (isDesktop) {
                             HomePosterCard(
@@ -385,6 +421,18 @@ fun CatalogScreen(
                 modifier = Modifier.onSizeChanged { headerHeightPx = it.height },
                 onBack = onBack,
             )
+            activeCatalogCollectionDialog?.let { collection ->
+                com.nuvio.app.features.library.MovieCollectionModal(
+                    collection = collection,
+                    watchedKeys = watchedUiState.watchedKeys,
+                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                    onMovieClick = { movie ->
+                        activeCatalogCollectionDialog = null
+                        onPosterClick?.invoke(movie)
+                    },
+                    onDismiss = { activeCatalogCollectionDialog = null },
+                )
+            }
         }
     }
 }

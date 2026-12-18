@@ -173,7 +173,10 @@ fun HomeScreen(
         HomeTabScope.SERIES -> homeSettingsUiState.seriesHeroEnabled
     }
     val traktUiState by com.nuvio.app.features.trakt.TraktLibraryRepository.uiState.collectAsStateWithLifecycle()
-    val libraryDisplaySettings by com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState.collectAsStateWithLifecycle()
+    val libraryDisplaySettings by remember {
+        com.nuvio.app.features.library.LibraryDisplaySettingsRepository.ensureLoaded()
+        com.nuvio.app.features.library.LibraryDisplaySettingsRepository.uiState
+    }.collectAsStateWithLifecycle()
     val hasAnyEnabledTraktSections = homeSettingsUiState.homeTraktSectionKeys.isNotEmpty() ||
         homeSettingsUiState.moviesTraktSectionKeys.isNotEmpty() ||
         homeSettingsUiState.seriesTraktSectionKeys.isNotEmpty()
@@ -968,8 +971,46 @@ fun HomeScreen(
     val collectionsMap = remember(visibleCollections) {
         visibleCollections.associateBy { "collection_${it.id}" }
     }
-    val sectionsMap = remember(homeUiState.sections) {
-        homeUiState.sections.associateBy(HomeCatalogSection::key)
+    val movieCollectionsByItemId by com.nuvio.app.features.library.MovieCollectionGrouper.collectionsByItemId.collectAsStateWithLifecycle()
+    LaunchedEffect(homeUiState.sections, libraryDisplaySettings.groupMoviesByCollection) {
+        if (!libraryDisplaySettings.groupMoviesByCollection) return@LaunchedEffect
+        com.nuvio.app.features.library.MovieCollectionGrouper.prefetchForMetaSections(homeUiState.sections)
+    }
+    val (groupedHomeSections, groupedHomeCollectionsByKey) = remember(
+        homeUiState.sections,
+        libraryDisplaySettings.groupMoviesByCollection,
+        movieCollectionsByItemId,
+    ) {
+        if (!libraryDisplaySettings.groupMoviesByCollection || movieCollectionsByItemId.isEmpty()) {
+            homeUiState.sections to emptyMap<String, com.nuvio.app.features.library.GroupedMetaCollection>()
+        } else {
+            val allCollections = LinkedHashMap<String, com.nuvio.app.features.library.GroupedMetaCollection>()
+            val grouped = homeUiState.sections.map { section ->
+                val (items, cols) = com.nuvio.app.features.library.MovieCollectionGrouper.groupMetaPreviews(
+                    items = section.items,
+                    collectionByItemId = movieCollectionsByItemId,
+                )
+                allCollections.putAll(cols)
+                section.copy(items = items)
+            }
+            grouped to allCollections
+        }
+    }
+    var activeHomeCollectionDialog by remember { mutableStateOf<com.nuvio.app.features.library.GroupedMetaCollection?>(null) }
+    val effectiveHomePosterClick: ((MetaPreview) -> Unit)? = remember(onPosterClick, groupedHomeCollectionsByKey) {
+        { clicked ->
+            val grouped = if (clicked.id.startsWith(com.nuvio.app.features.library.MOVIE_COLLECTION_ID_PREFIX)) {
+                groupedHomeCollectionsByKey[clicked.id]
+            } else null
+            if (grouped != null) {
+                activeHomeCollectionDialog = grouped
+            } else {
+                onPosterClick?.invoke(clicked)
+            }
+        }
+    }
+    val sectionsMap = remember(groupedHomeSections) {
+        groupedHomeSections.associateBy(HomeCatalogSection::key)
     }
     val enabledHomeItems = remember(homeSettingsUiState.items, scopedPrefs, tabScope) {
         val baseItems = if (tabScope == HomeTabScope.HOME) {
@@ -1390,7 +1431,7 @@ fun HomeScreen(
                                         onViewAllClick = viewAllClick,
                                         watchedKeys = watchedUiState.watchedKeys,
                                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                                        onPosterClick = onPosterClick,
+                                        onPosterClick = effectiveHomePosterClick,
                                         onPosterLongClick = onPosterLongClick,
                                     )
                                 }
@@ -1407,6 +1448,19 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+
+        activeHomeCollectionDialog?.let { collection ->
+            com.nuvio.app.features.library.MovieCollectionModal(
+                collection = collection,
+                watchedKeys = watchedUiState.watchedKeys,
+                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                onMovieClick = { movie ->
+                    activeHomeCollectionDialog = null
+                    onPosterClick?.invoke(movie)
+                },
+                onDismiss = { activeHomeCollectionDialog = null },
+            )
         }
     }
 }
