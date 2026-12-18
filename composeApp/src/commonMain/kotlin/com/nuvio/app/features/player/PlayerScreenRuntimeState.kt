@@ -290,6 +290,13 @@ internal class PlayerScreenRuntime(
     var linkCacheSourceUrl: String? = args.sourceUrl.takeIf { args.sourceFromLinkCache && it.isNotBlank() }
     /** URL picked by auto source selection; only this source falls back to the next match on failure. */
     var autoSelectedSourceUrl: String? = args.sourceUrl.takeIf { args.sourceAutoSelected && it.isNotBlank() }
+    /** Torrent infoHash picked by auto source selection, used so P2P proxy transitions remain eligible for fallback. */
+    var autoSelectedInfoHash: String? = args.torrentInfoHash?.takeIf { args.sourceAutoSelected && it.isNotBlank() }
+    var currentSourceStartedMark: kotlin.time.TimeMark? = null
+    var currentSourcePlaybackStartedMark: kotlin.time.TimeMark? = null
+    var currentSourceHealthRecordedSuccess: Boolean = false
+    var currentSourceStallCount: Int = 0
+    var currentSourceWasLoading: Boolean = false
     var sourceFallbackAttempts = 0
     val sourceFallbackTriedKeys = mutableSetOf<String>()
     var sourceFallbackJob: Job? = null

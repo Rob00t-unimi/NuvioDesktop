@@ -842,6 +842,17 @@ fun MetaDetailsScreen(
                     seasonNumber = seriesAction?.seasonNumber,
                     episodeNumber = seriesAction?.episodeNumber,
                 )
+                LaunchedEffect(meta.id, meta.type, primaryVideoId, seriesAction?.seasonNumber, seriesAction?.episodeNumber, isPrimaryPlayEnabled) {
+                    if (isPrimaryPlayEnabled && !shufflePoolEmpty && primaryVideoId.isNotBlank()) {
+                        com.nuvio.app.features.streams.StreamsRepository.prefetch(
+                            type = meta.type,
+                            videoId = primaryVideoId,
+                            parentMetaId = meta.id,
+                            season = seriesAction?.seasonNumber,
+                            episode = seriesAction?.episodeNumber,
+                        )
+                    }
+                }
                 val playText = stringResource(Res.string.action_play)
                 val resumeText = stringResource(Res.string.action_resume)
                 val chooseEpisodesText = stringResource(Res.string.shuffle_change_selection)

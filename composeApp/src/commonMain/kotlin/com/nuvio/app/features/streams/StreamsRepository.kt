@@ -59,6 +59,26 @@ object StreamsRepository {
     ): String =
         "$type::$videoId::$season::$episode::$manualSelection"
 
+    fun prefetch(type: String, videoId: String, parentMetaId: String? = null, season: Int? = null, episode: Int? = null) {
+        if (type.isBlank() || videoId.isBlank()) return
+        val prefix = "$type::$videoId::$season::$episode::"
+        val currentState = _uiState.value
+        if (
+            activeRequestKey?.startsWith(prefix) == true &&
+            (currentState.groups.isNotEmpty() || currentState.isAnyLoading)
+        ) {
+            return
+        }
+        load(
+            type = type,
+            videoId = videoId,
+            parentMetaId = parentMetaId,
+            season = season,
+            episode = episode,
+            manualSelection = true,
+        )
+    }
+
     fun load(type: String, videoId: String, parentMetaId: String? = null, season: Int? = null, episode: Int? = null, manualSelection: Boolean = false) {
         PluginRepository.setLocalPluginSearchPaused(false)
         load(

@@ -303,6 +303,7 @@ internal object PluginRuntime {
                                 "peers" to metaObj["peers"]?.jsonPrimitive?.intOrNull,
                                 "transport" to metaObj.stringOrNull("transport"),
                                 "sourceId" to metaObj.stringOrNull("sourceId"),
+                                "seasonPack" to metaObj["seasonPack"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull(),
                             )
                         },
                     ),

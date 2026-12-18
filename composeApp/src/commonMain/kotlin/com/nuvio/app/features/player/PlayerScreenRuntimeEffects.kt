@@ -137,6 +137,11 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         credentialRefreshJob = null
         credentialRefreshAttemptedSourceUrl = null
         initialLoadCompleted = false
+        currentSourceStartedMark = kotlin.time.TimeSource.Monotonic.markNow()
+        currentSourcePlaybackStartedMark = null
+        currentSourceHealthRecordedSuccess = false
+        currentSourceStallCount = 0
+        currentSourceWasLoading = false
         lastProgressPersistEpochMs = 0L
         previousIsPlaying = false
         pendingSeekScrobbleRestart = false
@@ -171,12 +176,13 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         val isTorrentOrP2p = !activeTorrentInfoHash.isNullOrBlank() ||
             activeSourceUrl.contains("127.0.0.1") ||
             activeSourceUrl.contains("localhost") ||
+            activeSourceUrl.startsWith("torrent://", ignoreCase = true) ||
             activeSourceUrl.startsWith("p2p://", ignoreCase = true)
         val configuredTimeout = playerSettingsUiState.streamAutoPlayFallbackStartupTimeoutSeconds
         val startupTimeoutSeconds = if (isTorrentOrP2p) configuredTimeout else minOf(configuredTimeout, 6)
         delay(startupTimeoutSeconds * 1_000L)
         if (!initialLoadCompleted && errorMessage == null) {
-            tryFallbackToNextSourceAfterError(
+            showErrorUnlessSourceFallback(
                 getString(Res.string.player_error_source_startup_timeout, startupTimeoutSeconds),
             )
         }
@@ -210,6 +216,11 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         playerControllerSourceUrl = null
         playbackSnapshot = PlayerPlaybackSnapshot()
         initialLoadCompleted = false
+        currentSourceStartedMark = kotlin.time.TimeSource.Monotonic.markNow()
+        currentSourcePlaybackStartedMark = null
+        currentSourceHealthRecordedSuccess = false
+        currentSourceStallCount = 0
+        currentSourceWasLoading = false
 
         try {
             val localUrl = P2pStreamingEngine.startStream(
@@ -229,10 +240,12 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            errorMessage = getString(
+            val msg = getString(
                 Res.string.player_error_failed_start_torrent,
                 error.message ?: genericUnknownLabel,
             )
+            if (tryFallbackToNextSourceAfterError(msg)) return@LaunchedEffect
+            errorMessage = msg
             controlsVisible = !playerControlsLocked
             initialLoadCompleted = true
         }
@@ -241,12 +254,14 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     LaunchedEffect(p2pStreamingState, activeTorrentInfoHash) {
         val state = p2pStreamingState
         if (activeTorrentInfoHash != null && state is P2pStreamingState.Error) {
+            val msg = getString(Res.string.player_error_torrent, state.message)
             p2pResolvedSourceUrl = null
             playerController = null
             playerControllerSourceUrl = null
             playbackSnapshot = PlayerPlaybackSnapshot()
+            if (tryFallbackToNextSourceAfterError(msg)) return@LaunchedEffect
             initialLoadCompleted = true
-            errorMessage = getString(Res.string.player_error_torrent, state.message)
+            errorMessage = msg
             controlsVisible = !playerControlsLocked
         }
     }

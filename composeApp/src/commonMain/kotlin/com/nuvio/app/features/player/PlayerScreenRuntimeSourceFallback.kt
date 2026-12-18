@@ -7,6 +7,7 @@ import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
+import com.nuvio.app.features.streams.StreamHealthTracker
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.isDesktop
@@ -21,6 +22,25 @@ private const val SOURCE_FALLBACK_POLL_INTERVAL_MS = 500L
 
 private val log = Logger.withTag("PlayerSourceFallback")
 
+internal fun PlayerScreenRuntime.isCurrentSourceAutoSelected(): Boolean {
+    val activeUrl = activeSourceUrl
+    val autoUrl = autoSelectedSourceUrl
+    if (activeUrl.isNotBlank() && activeUrl == autoUrl) return true
+    val activeHash = activeTorrentInfoHash?.takeIf { it.isNotBlank() }
+    val autoHash = autoSelectedInfoHash?.takeIf { it.isNotBlank() }
+    if (activeHash != null && autoHash != null && activeHash.equals(autoHash, ignoreCase = true)) {
+        return true
+    }
+    val autoIsP2p = autoUrl != null && (
+        autoUrl.startsWith("torrent://", ignoreCase = true) ||
+            autoUrl.startsWith("p2p://", ignoreCase = true)
+        )
+    if (autoIsP2p && (activeUrl.contains("127.0.0.1") || activeUrl.contains("localhost") || activeHash != null)) {
+        return true
+    }
+    return false
+}
+
 /**
  * Plays [stream] at [url] in place of the current source. Before playback has started the
  * pending resume position is kept, otherwise playback continues from the current position.
@@ -29,7 +49,10 @@ internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: 
     if (playerSettingsUiState.streamReuseLastLinkEnabled) {
         saveDirectStreamForReuse(stream, url, videoId, activeSeasonNumber, activeEpisodeNumber)
     }
-    if (activeSourceUrl == autoSelectedSourceUrl) autoSelectedSourceUrl = url
+    if (isCurrentSourceAutoSelected()) {
+        autoSelectedSourceUrl = url
+        autoSelectedInfoHash = null
+    }
     if (initialLoadCompleted) {
         activeInitialPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
         activeInitialProgressFraction = null
@@ -115,19 +138,29 @@ internal fun PlayerScreenRuntime.tryNextUsenetReleaseAfterError(message: String?
  *
  * Returns `true` when a fallback was started and the error must not be shown yet.
  */
-internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: String?): Boolean {
+internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(
+    message: String?,
+    allowAfterInitialLoad: Boolean = false,
+): Boolean {
     if (sourceFallbackJob?.isActive == true) return true
     val settings = playerSettingsUiState
     if (!settings.streamAutoPlayFallbackActive) return false
     if (!isIos && !isDesktop && settings.autoSwitchPlaybackEngineOnError) return false
-    if (initialLoadCompleted) return false
+    if (initialLoadCompleted && !allowAfterInitialLoad) return false
     val failedUrl = activeSourceUrl
-    if (failedUrl.isBlank() || failedUrl != autoSelectedSourceUrl) return false
+    if (failedUrl.isBlank() || !isCurrentSourceAutoSelected()) return false
     if (sourceFallbackAttempts >= settings.streamAutoPlayFallbackMaxSources) return false
     val videoId = activeVideoId ?: return false
 
+    val failedHealthSourceId = activeStream?.pluginCardMeta?.sourceId
+        ?: activeProviderName.trim().lowercase().takeIf { it.isNotEmpty() }
+    StreamHealthTracker.recordPlaybackFailure(failedHealthSourceId)
+
     activeStream?.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
-    val failedInfoHash = activeStream?.p2pInfoHash ?: currentStreamInfoHash
+    activeTorrentInfoHash?.trim()?.lowercase()?.takeIf { it.isNotBlank() }?.let { hash ->
+        sourceFallbackTriedKeys.add("torrent:$hash:${activeTorrentFileIdx ?: -1}")
+    }
+    val failedInfoHash = activeStream?.p2pInfoHash ?: currentStreamInfoHash ?: activeTorrentInfoHash
     val failedAddonId = activeProviderAddonId
     val season = activeSeasonNumber
     val episode = activeEpisodeNumber
@@ -163,6 +196,19 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                 next.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
                 sourceFallbackAttempts++
 
+                if (isP2pStream(next)) {
+                    val nextHash = next.p2pInfoHash
+                    if (nextHash.isNullOrBlank()) continue
+                    if (isCurrentSourceAutoSelected()) {
+                        autoSelectedSourceUrl = p2pSentinelUrl(nextHash, next.p2pFileIdx)
+                        autoSelectedInfoHash = nextHash
+                    }
+                    log.i { "Source failed to start, falling back to P2P ${next.streamLabel} from ${next.addonName}" }
+                    NuvioToastController.show("Cambio fonte: ${next.streamLabel}")
+                    switchToP2pSourceStream(next)
+                    return@launch
+                }
+
                 val playable = if (next.needsUsenetPreparation) {
                     try {
                         UsenetPlayback.prepare(next, season, episode)
@@ -184,6 +230,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     continue
                 }
                 log.i { "Source failed to start, falling back to ${playable.streamLabel} from ${playable.addonName}" }
+                NuvioToastController.show("Cambio fonte: ${playable.streamLabel}")
                 playReplacementSource(playable, url, videoId)
                 return@launch
             }
@@ -219,7 +266,7 @@ internal fun nextSourceFallbackCandidate(
             (failedInfoHash != null && stream.addonId == failedAddonId &&
                 stream.p2pInfoHash.equals(failedInfoHash, ignoreCase = true))
     }
-    return StreamAutoPlaySelector.evaluateAutoPlayStream(
+    val ready = StreamAutoPlaySelector.evaluateAutoPlayStream(
         streams = untried,
         mode = settings.streamAutoPlayMode,
         regexPattern = settings.streamAutoPlayRegex,
@@ -229,5 +276,15 @@ internal fun nextSourceFallbackCandidate(
         selectedPlugins = settings.streamAutoPlaySelectedPlugins,
         debridEnabled = debridEnabled,
         activeResolverProviderId = activeResolverProviderId,
-    ).readyStreams.firstOrNull()
+    ).readyStreams
+    if (failedInfoHash != null) {
+        // Diversified fallback: when a torrent fails, try a direct HTTP/HLS stream before another torrent.
+        val nonTorrent = ready.firstOrNull { stream ->
+            val isTorrent = stream.pluginCardMeta?.transport.equals("torrent", ignoreCase = true) ||
+                (stream.isTorrentStream && !stream.isCachedDebridTorrentStream)
+            !isTorrent
+        }
+        if (nonTorrent != null) return nonTorrent
+    }
+    return ready.firstOrNull()
 }

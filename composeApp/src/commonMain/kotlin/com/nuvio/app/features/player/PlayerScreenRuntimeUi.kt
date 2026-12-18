@@ -682,8 +682,41 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 onSnapshot = { snapshot ->
                     if (!updatePlaybackSnapshot(snapshot)) return@PlatformPlayerSurface
                     refreshAudioTracksIfChanged()
-                    if (!snapshot.isLoading) initialLoadCompleted = true
+                    val isP2p = activeTorrentInfoHash != null
+                    val readyForInitialLoad = !snapshot.isLoading && (
+                        !isP2p || snapshot.positionMs > 0L || (snapshot.durationMs > 0L && snapshot.isPlaying)
+                        )
+                    if (readyForInitialLoad) initialLoadCompleted = true
                     if (snapshot.isPlaying && !snapshot.isLoading) UsenetPlayback.onFirstFrame(activeSourceUrl)
+                    val healthSourceId = activeStream?.pluginCardMeta?.sourceId
+                        ?: activeProviderName.trim().lowercase().takeIf { it.isNotEmpty() }
+                    val healthBitrateMbps = com.nuvio.app.features.streams.StreamHealthTracker
+                        .parseBitrateMbps(activeStream?.pluginCardMeta?.bitrateText)
+                    if (initialLoadCompleted && !currentSourceHealthRecordedSuccess && snapshot.isPlaying && !snapshot.isLoading) {
+                        currentSourceHealthRecordedSuccess = true
+                        currentSourcePlaybackStartedMark = kotlin.time.TimeSource.Monotonic.markNow()
+                        val startupMs = currentSourceStartedMark?.elapsedNow()?.inWholeMilliseconds
+                        com.nuvio.app.features.streams.StreamHealthTracker.recordPlaybackSuccess(
+                            sourceId = healthSourceId,
+                            bitrateMbps = healthBitrateMbps,
+                            startupMs = startupMs,
+                        )
+                    }
+                    if (initialLoadCompleted && snapshot.isLoading && !currentSourceWasLoading && !isScrubbingTimeline) {
+                        currentSourceStallCount++
+                        com.nuvio.app.features.streams.StreamHealthTracker.recordBufferingStall(
+                            sourceId = healthSourceId,
+                            bitrateMbps = healthBitrateMbps,
+                        )
+                        val elapsedSec = currentSourcePlaybackStartedMark?.elapsedNow()?.inWholeSeconds ?: Long.MAX_VALUE
+                        if (currentSourceStallCount >= 3 && elapsedSec <= 60L) {
+                            tryFallbackToNextSourceAfterError(
+                                message = "Buffering eccessivo",
+                                allowAfterInitialLoad = true,
+                            )
+                        }
+                    }
+                    currentSourceWasLoading = snapshot.isLoading
                     if (snapshot.isEnded) {
                         shouldPlay = false
                         controlsVisible = !playerControlsLocked

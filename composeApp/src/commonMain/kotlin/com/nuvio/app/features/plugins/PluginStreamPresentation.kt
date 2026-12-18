@@ -119,6 +119,7 @@ data class PluginStreamCardMeta(
     val peers: Int? = null,
     val transport: String? = null,
     val sourceId: String? = null,
+    val seasonPack: Boolean? = null,
 )
 
 data class PluginStreamPresentation(
@@ -234,6 +235,11 @@ object PluginStreamPresentationSanitizer {
         }
         val transport = sanitizePlainText(rawMap["transport"] as? String, 12)?.lowercase()
         val sourceId = sanitizePlainText(rawMap["sourceId"] as? String, 32)?.lowercase()
+        val seasonPack = when (val rawPack = rawMap["seasonPack"]) {
+            is Boolean -> rawPack
+            is String -> rawPack.trim().lowercase().toBooleanStrictOrNull()
+            else -> null
+        }
         if (
             resolution == null &&
             resolutionTag == null &&
@@ -243,7 +249,8 @@ object PluginStreamPresentationSanitizer {
             seeders == null &&
             peers == null &&
             transport == null &&
-            sourceId == null
+            sourceId == null &&
+            seasonPack == null
         ) {
             return null
         }
@@ -257,6 +264,7 @@ object PluginStreamPresentationSanitizer {
             peers = peers,
             transport = transport,
             sourceId = sourceId,
+            seasonPack = seasonPack,
         )
     }
 

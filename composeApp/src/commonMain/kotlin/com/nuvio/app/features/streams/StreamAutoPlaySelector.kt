@@ -326,6 +326,14 @@ object StreamAutoPlaySelector {
         // 5. Plugin curated "Top" section boost
         if (stream.pluginSectionId.equals("top", ignoreCase = true)) score += 12.0
 
+        // 6. Adaptive health: temporary provider reliability & passive bandwidth check
+        val healthSourceId = meta?.sourceId ?: stream.addonName.lowercase()
+        score += StreamHealthTracker.providerScoreDelta(healthSourceId)
+        score += StreamHealthTracker.bitratePenalty(StreamHealthTracker.parseBitrateMbps(meta?.bitrateText))
+
+        // 7. Mild continuity bonus for season-pack torrents
+        if (isTorrent && meta?.seasonPack == true) score += 5.0
+
         return score
     }
 }
