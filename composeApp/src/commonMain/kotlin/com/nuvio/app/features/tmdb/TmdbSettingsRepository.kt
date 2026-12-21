@@ -62,6 +62,7 @@ object TmdbSettingsRepository {
         invalidateMetadata()
         TmdbRegionalReleaseChecker.clearCache()
         com.nuvio.app.features.home.HomeRepository.applyCurrentSettings()
+        com.nuvio.app.features.home.HomeCatalogSettingsSyncService.triggerPush()
     }
 
     fun setLanguage(value: String) {

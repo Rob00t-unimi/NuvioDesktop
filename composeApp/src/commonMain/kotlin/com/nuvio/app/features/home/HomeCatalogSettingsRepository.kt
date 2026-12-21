@@ -1089,6 +1089,19 @@ object HomeCatalogSettingsRepository {
             moviesTraktSectionKeys = moviesTraktSectionKeys,
             seriesTraktSectionKeys = seriesTraktSectionKeys,
             libraryDisplayCustom = com.nuvio.app.features.library.LibraryDisplaySettingsRepository.toCustomSyncPayload(),
+            tmdbApiKey = com.nuvio.app.features.tmdb.TmdbSettingsRepository.snapshot().apiKey.takeIf { it.isNotBlank() },
+            pluginRepositories = com.nuvio.app.features.plugins.PluginRepository.uiState.value.let { pState ->
+                pState.repositories.filter { it.manifestUrl.isNotBlank() }.map { repo ->
+                    val repoScrapers = pState.scrapers.filter {
+                        it.repositoryUrl.trim().equals(repo.manifestUrl.trim(), ignoreCase = true)
+                    }
+                    SyncPluginRepositoryPayload(
+                        url = repo.manifestUrl.trim(),
+                        enabledScrapers = repoScrapers.filter { it.enabled }.map { it.name }.toSet(),
+                        disabledScrapers = repoScrapers.filter { !it.enabled }.map { it.name }.toSet(),
+                    )
+                }
+            },
             items = items,
         )
     }
@@ -1121,6 +1134,9 @@ object HomeCatalogSettingsRepository {
         moviesTraktSectionKeys = payload.moviesTraktSectionKeys
         seriesTraktSectionKeys = payload.seriesTraktSectionKeys
         com.nuvio.app.features.library.LibraryDisplaySettingsRepository.applyCustomSyncPayload(payload.libraryDisplayCustom)
+        payload.tmdbApiKey?.takeIf { it.isNotBlank() }?.let {
+            com.nuvio.app.features.tmdb.TmdbSettingsRepository.setApiKey(it)
+        }
         if (payload.items.isNotEmpty()) {
             val existingHeroState = preferences.mapValues { it.value.heroSourceEnabled }
             val remotePreferences = payload.items.associate { item ->

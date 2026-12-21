@@ -49,6 +49,13 @@ data class SyncLibraryDisplayCustomPayload(
 )
 
 @Serializable
+data class SyncPluginRepositoryPayload(
+    val url: String,
+    @SerialName("enabled_scrapers") val enabledScrapers: Set<String> = emptySet(),
+    @SerialName("disabled_scrapers") val disabledScrapers: Set<String> = emptySet(),
+)
+
+@Serializable
 data class SyncHomeCatalogPayload(
     @SerialName("show_catalog_type") val showCatalogType: Boolean = true,
     @SerialName("hide_unreleased_content") val hideUnreleasedContent: Boolean = false,
@@ -76,6 +83,8 @@ data class SyncHomeCatalogPayload(
     @SerialName("movies_trakt_section_keys") val moviesTraktSectionKeys: Set<String> = emptySet(),
     @SerialName("series_trakt_section_keys") val seriesTraktSectionKeys: Set<String> = emptySet(),
     @SerialName("library_display_custom") val libraryDisplayCustom: SyncLibraryDisplayCustomPayload? = null,
+    @SerialName("tmdb_api_key") val tmdbApiKey: String? = null,
+    @SerialName("plugin_repositories") val pluginRepositories: List<SyncPluginRepositoryPayload> = emptyList(),
     val items: List<SyncCatalogItem> = emptyList(),
 )
 
@@ -224,6 +233,39 @@ object HomeCatalogSettingsSyncService {
             HomeCatalogSettingsRepository.applyFromRemote(payload)
         } finally {
             isSyncingFromRemote = false
+        }
+        if (payload.pluginRepositories.isNotEmpty()) {
+            scope.launch {
+                applyPluginRepositoriesFromRemote(payload.pluginRepositories)
+            }
+        }
+    }
+
+    private suspend fun applyPluginRepositoriesFromRemote(remoteRepos: List<SyncPluginRepositoryPayload>) {
+        runCatching {
+            val state = com.nuvio.app.features.plugins.PluginRepository.uiState.value
+            val localByUrl = state.repositories.associateBy { it.manifestUrl.trim().lowercase() }
+            for (remote in remoteRepos) {
+                val cleanUrl = remote.url.trim()
+                if (cleanUrl.isBlank()) continue
+                if (cleanUrl.lowercase() !in localByUrl) {
+                    com.nuvio.app.features.plugins.PluginRepository.addRepository(cleanUrl)
+                }
+                val scrapers = com.nuvio.app.features.plugins.PluginRepository.uiState.value.scrapers
+                    .filter { it.repositoryUrl.trim().equals(cleanUrl, ignoreCase = true) }
+                for (scraper in scrapers) {
+                    val shouldEnable = when {
+                        scraper.name in remote.enabledScrapers -> true
+                        scraper.name in remote.disabledScrapers -> false
+                        else -> null
+                    }
+                    if (shouldEnable != null && scraper.enabled != shouldEnable) {
+                        com.nuvio.app.features.plugins.PluginRepository.toggleScraper(scraper.id, shouldEnable)
+                    }
+                }
+            }
+        }.onFailure { e ->
+            log.w(e) { "applyPluginRepositoriesFromRemote — failed" }
         }
     }
 
